@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# build and tooling output
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+test-results/
+playwright-report/
+
+# secrets and local configuration
+.env*
+!.env.example
+
+# user media, databases and exports: never commit these
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

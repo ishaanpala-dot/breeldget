@@ -1,0 +1,15 @@
+.next
+node_modules
+data
+coverage
+playwright-report
+test-results
+package-lock.json
+next-env.d.ts
+drizzle/
+
+# Supplied planning documents: keep their original formatting.
+CLAUDE.md
+TODO.md
+docs/
+prompts/
