@@ -134,7 +134,7 @@ describe.runIf(hasFfmpeg())("rendering real files", { timeout: 40_000 }, () => {
   });
 
   it("handles phone video, HDR, odd frame rates, speed changes and early endings", async () => {
-    const names = ["clip.mp4", "phone.mp4", "hdr.mp4", "silent.mp4", "photo.png", "long-sound.mp4"];
+    const names = ["clip.mp4", "phone.mp4", "hdr.mp4", "silent.mp4", "photo.jpg", "long-sound.mp4"];
     const assets = await Promise.all(names.map(load));
     const { timeline, ids } = makeTimeline(...assets);
     let edit = updateClip(timeline, ids[1]!, {

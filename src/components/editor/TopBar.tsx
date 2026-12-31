@@ -2,6 +2,8 @@
 
 import { ArrowLeft, PanelLeft, PanelRight, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { type DraftView, isDrafting } from "@/features/ai/schema";
 import type { Project } from "@/features/projects/schema";
 import { Button } from "@/components/shared/Button";
 import { useEditor } from "@/stores/editorStore";
@@ -25,7 +27,7 @@ function SaveIndicator({ state, onRetry }: { state: SaveState; onRetry: () => vo
     );
   }
   return (
-    <p role="status" className="text-ink-faint shrink-0">
+    <p role="status" className="text-ink-faint shrink-0 max-md:sr-only">
       {state.status === "saving" ? "Saving…" : "Saved"}
     </p>
   );
@@ -38,6 +40,9 @@ export function TopBar({
   onRename,
   onRetrySave,
   onTogglePanel,
+  editMenu,
+  draft,
+  onGenerate,
   exports,
   onExport,
 }: {
@@ -47,6 +52,9 @@ export function TopBar({
   onRename: (name: string) => void;
   onRetrySave: () => void;
   onTogglePanel: (side: PanelSide) => void;
+  editMenu: ReactNode;
+  draft: DraftView | null;
+  onGenerate: () => void;
   exports: Pick<Exports, "active" | "unseen">;
   onExport: () => void;
 }) {
@@ -56,7 +64,7 @@ export function TopBar({
   const undo = useEditor((state) => state.undo);
   const redo = useEditor((state) => state.redo);
   return (
-    <header className="border-line bg-panel flex h-12 items-center gap-2 border-b px-2">
+    <header className="border-line bg-panel flex min-h-12 items-center gap-2 border-b px-2 max-sm:flex-wrap max-sm:py-2">
       <Link href="/" className={iconButton} aria-label="Back to projects" title="Back to projects">
         <ArrowLeft size={18} aria-hidden />
       </Link>
@@ -66,6 +74,7 @@ export function TopBar({
           Archived
         </span>
       )}
+      {editMenu}
       <SaveIndicator state={saveState} onRetry={onRetrySave} />
 
       <div className="ml-auto flex shrink-0 gap-1">
@@ -90,16 +99,13 @@ export function TopBar({
           <Redo2 size={16} aria-hidden />
         </button>
       </div>
-      <div
-        role="group"
-        aria-label="Coming soon"
-        className="hidden shrink-0 items-center gap-1 md:flex"
-      >
-        <Button disabled>Generate edit</Button>
-        <span aria-hidden className="text-ink-faint mx-1 text-xs">
-          Coming soon
-        </span>
-      </div>
+      <Button onClick={onGenerate}>
+        {draft && isDrafting(draft)
+          ? "Making edit…"
+          : draft?.status === "ready"
+            ? "AI edit ready"
+            : "Generate edit"}
+      </Button>
       <Button variant="primary" onClick={onExport}>
         {active
           ? `Exporting ${Math.floor(active.progress * 100)}%`

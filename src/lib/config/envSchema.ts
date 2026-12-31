@@ -1,4 +1,5 @@
 import { z } from "zod";
+import aiDefaults from "./aiDefaults.json";
 
 /** A key left blank in `.env.local` means "use the default", not "empty string". */
 const optionalSetting = <T extends z.ZodType>(schema: T) =>
@@ -14,6 +15,15 @@ export const envSchema = z.object({
   FFMPEG_PATH: optionalSetting(z.string().default("ffmpeg")),
   FFPROBE_PATH: optionalSetting(z.string().default("ffprobe")),
   SPEECH_MODELS_DIR: optionalSetting(z.string().optional()),
+  // Footage is described to the AI, so it may only ever run on this computer.
+  OLLAMA_URL: optionalSetting(
+    z
+      .url({ protocol: /^http$/, hostname: /^(127\.0\.0\.1|localhost|\[::1\])$/ })
+      .transform((url) => url.replace(/\/+$/, ""))
+      .optional(),
+  ),
+  OLLAMA_PATH: optionalSetting(z.string().optional()),
+  AI_MODEL: optionalSetting(z.string().default(aiDefaults.model)),
 });
 
 export type Env = z.infer<typeof envSchema>;

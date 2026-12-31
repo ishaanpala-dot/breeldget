@@ -17,6 +17,9 @@ const FORMATS = [
   "jpeg_pipe",
   "png_pipe",
   "webp_pipe",
+  // Chosen by file name, for JPEGs that FFmpeg can't recognise by content alone. It could read
+  // a numbered series, but Breeldget names every file itself.
+  "image2",
 ].join(",");
 
 export const safeInput = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS];
@@ -105,6 +108,18 @@ export function thumbnailArgs(input: string, output: string, visual: VisualInput
     "-update",
     "1",
     output,
+  ];
+}
+
+/** A small picture of one moment, for the AI to look at. `atMs` is null for a still image. */
+export function pictureArgs(input: string, output: string, atMs: number | null): string[] {
+  const size = "scale=448:448:force_original_aspect_ratio=decrease:force_divisible_by=2";
+  return [
+    ...common,
+    ...(atMs === null ? [] : ["-ss", (atMs / 1000).toFixed(3)]),
+    ...safeInput,
+    ...["-i", input, "-map", "0:V:0", "-vf", size, "-frames:v", "1", ...dropMetadata],
+    ...["-q:v", "4", "-f", "image2", "-update", "1", output],
   ];
 }
 

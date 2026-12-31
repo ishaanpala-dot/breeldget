@@ -5,6 +5,14 @@ import { readJson, respond } from "@/server/http";
 
 type Context = { params: Promise<{ projectId: string; editId: string }> };
 
+export function DELETE(_request: Request, { params }: Context) {
+  return respond(async () => {
+    const { projectId, editId } = await params;
+    (await getEditService()).delete(projectId, editId);
+    return NextResponse.json({ deleted: true });
+  });
+}
+
 export function PUT(request: Request, { params }: Context) {
   return respond(async () => {
     const { projectId, editId } = await params;

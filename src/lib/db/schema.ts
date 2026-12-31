@@ -72,6 +72,8 @@ export const editVersions = sqliteTable(
     timeline: text("timeline", { mode: "json" }).notNull(),
     status: text("status").notNull(),
     revision: integer("revision").notNull(),
+    updatedAt: text("updated_at"),
+    ai: text("ai", { mode: "json" }),
   },
   (table) => [index("edit_versions_project_id_idx").on(table.projectId)],
 );

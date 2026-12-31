@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import aiDefaults from "@/lib/config/aiDefaults.json";
 import { parseEnv } from "@/lib/config/envSchema";
 
 describe("parseEnv", () => {
@@ -9,6 +10,7 @@ describe("parseEnv", () => {
       MAX_MEDIA_DURATION_SECONDS: 3600,
       FFMPEG_PATH: "ffmpeg",
       FFPROBE_PATH: "ffprobe",
+      AI_MODEL: aiDefaults.model,
     };
     expect(parseEnv({})).toEqual(defaults);
     expect(parseEnv({ BREELDGET_DATA_DIR: "", MAX_UPLOAD_MB: "  " })).toEqual(defaults);

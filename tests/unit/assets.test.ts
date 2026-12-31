@@ -139,6 +139,23 @@ describe.skipIf(!hasFfmpeg())("importing media", { timeout: 20_000 }, () => {
     expect(hdrProxy.metadata.hdr).toBe(false);
   });
 
+  it("takes JPEG photos, and can make pictures of any footage for the AI", async () => {
+    for (const [name, atMs] of [
+      ["photo.jpg", null],
+      ["clip.mp4", 1000],
+    ] as const) {
+      const asset = await importFile(name);
+      const { status, proxyPath } = await whenDone(asset.id);
+      expect(status).toBe("ready");
+      const output = path.join(dataDir, `${name}.look.jpg`);
+      const input = path.join(dataDir, proxyPath!);
+      const picture = await container.tools.makePicture(input, output, atMs);
+      expect([...picture.slice(0, 2)]).toEqual([0xff, 0xd8]);
+      const { width, height } = await container.tools.inspect(output);
+      expect(Math.max(width!, height!)).toBe(448);
+    }
+  });
+
   it("keeps references apart from footage", async () => {
     const reference = await importFile("silent.mp4", "reference");
     expect(reference.kind).toBe("reference-video");
@@ -236,7 +253,7 @@ describe.skipIf(!hasFfmpeg())("importing media", { timeout: 20_000 }, () => {
     const params = { projectId, assetId: asset.id };
     const refused = await call(routes.item.DELETE!, params, { method: "DELETE" });
     expect(refused.status).toBe(409);
-    expect((await refused.json()).error.message).toMatch(/used on the timeline/);
+    expect((await refused.json()).error.message).toMatch(/used in “Edit 1”/);
     expect((await list()).some((item) => item.id === asset.id)).toBe(true);
 
     expect((await save({ revision: 1, timeline: edit.timeline })).status).toBe(200);

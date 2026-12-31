@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset } from "@/features/media/schema";
 import { deleteClip, insertClip } from "@/features/timeline/operations";
 import { type AppDatabase, openDatabase } from "@/lib/db/client";
@@ -23,8 +23,14 @@ function build() {
     repository: createProjectRepository(db),
     storage: createProjectStorage(paths),
   });
-  const edits = createEditService({ repository: createEditRepository(db), assets, projects });
-  return { assets, projects, edits };
+  const hasExports = vi.fn(() => false);
+  const edits = createEditService({
+    repository: createEditRepository(db),
+    assets,
+    projects,
+    hasExports,
+  });
+  return { hasExports, assets, projects, edits };
 }
 
 const makeAsset = (projectId: string, overrides: Partial<Asset> = {}): Asset => ({
@@ -56,9 +62,11 @@ const makeAsset = (projectId: string, overrides: Partial<Asset> = {}): Asset => 
 });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
   temp = makeTempDir();
 });
 afterEach(() => {
+  vi.useRealTimers();
   db.close();
   temp.remove();
 });
@@ -85,7 +93,7 @@ describe("edit service", () => {
 
     const second = build();
     expect(second.edits.getCurrent(id)).toEqual(saved);
-    expect(second.edits.isAssetUsed(id, asset.id)).toBe(true);
+    expect(second.edits.findUse(id, asset.id)).toBe("Edit 1");
     second.projects.update(id, { settings: { width: 1920, height: 1080 } });
     expect(second.edits.getCurrent(id).timeline).toMatchObject({ width: 1920, height: 1080 });
   });
@@ -122,6 +130,48 @@ describe("edit service", () => {
     }
     const input = { revision: 0, timeline: edit.timeline };
     expect(() => edits.saveTimeline(other.id, edit.id, input)).toThrow(/doesn’t exist/);
+  });
+
+  it("keeps the AI's edits beside the user's own, and opens the one last worked on", async () => {
+    const { hasExports, assets, projects, edits } = build();
+    const { id } = await projects.create({ name: "Beach day" });
+    const asset = makeAsset(id);
+    assets.insert(asset);
+    const wait = () => vi.setSystemTime(Date.now() + 1000);
+    const mine = edits.getCurrent(id);
+    const clipId = randomUUID();
+    const timeline = insertClip(mine.timeline, asset, 0, clipId);
+    const ai = {
+      model: "m",
+      targetMs: 30_000,
+      reasons: [{ clipId, reason: "Hook" }],
+      warnings: [],
+    };
+    wait();
+    const first = edits.addFromAi(id, { brief: "Tips", timeline, ai });
+    wait();
+    expect(edits.addFromAi(id, { brief: "Tips", timeline, ai }).name).toBe("AI edit 2");
+    expect(edits.get(id, first.id)).toMatchObject({ name: "AI edit 1", brief: "Tips", ai });
+    expect(edits.get(id, mine.id)).toEqual(mine);
+    expect(edits.list(id).map(({ name, byAi }) => [name, byAi])).toEqual([
+      ["Edit 1", false],
+      ["AI edit 1", true],
+      ["AI edit 2", true],
+    ]);
+
+    wait();
+    edits.saveTimeline(id, mine.id, { revision: 0, timeline: mine.timeline });
+    expect(edits.getCurrent(id).id).toBe(mine.id);
+
+    hasExports.mockReturnValueOnce(true);
+    expect(() => edits.delete(id, first.id)).toThrow(/Delete those exports first/);
+    edits.delete(id, first.id);
+    edits.delete(id, edits.list(id)[1]!.id);
+    expect(() => edits.delete(id, mine.id)).toThrow(/at least one edit/);
+
+    const unknown = insertClip(mine.timeline, makeAsset(id), 0, randomUUID());
+    expect(() => edits.addFromAi(id, { brief: "Tips", timeline: unknown, ai })).toThrow();
+    expect(edits.list(id)).toHaveLength(1);
   });
 
   it("goes when its project is deleted", async () => {

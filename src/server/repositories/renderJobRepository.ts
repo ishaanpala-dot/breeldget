@@ -28,6 +28,13 @@ export function createRenderJobRepository(db: AppDatabase) {
         .all()
         .map(toJob),
 
+    existsForEdit: (editVersionId: string): boolean =>
+      db
+        .select({ id: renderJobs.id })
+        .from(renderJobs)
+        .where(eq(renderJobs.editVersionId, editVersionId))
+        .get() !== undefined,
+
     find(id: string) {
       const row = withProject().where(eq(renderJobs.id, id)).get();
       return row ? toJob(row) : null;

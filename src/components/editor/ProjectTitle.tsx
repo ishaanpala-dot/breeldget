@@ -34,7 +34,7 @@ export function ProjectTitle({
 
   if (draft === null) {
     return (
-      <h1 className="min-w-0">
+      <h1 className="min-w-0 max-sm:min-w-28">
         <button
           ref={button}
           type="button"

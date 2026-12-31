@@ -15,7 +15,7 @@ async function getFreePort(): Promise<number> {
 }
 
 /** Runs the production build with its own data folder. Run `npm run build` first. */
-export async function startServer(dataDir: string) {
+export async function startServer(dataDir: string, env: Record<string, string> = {}) {
   const port = await getFreePort();
   const args = ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)];
   const child: ChildProcess = spawn(process.execPath, args, {
@@ -24,6 +24,10 @@ export async function startServer(dataDir: string) {
       BREELDGET_DATA_DIR: dataDir,
       SPEECH_MODELS_DIR: path.resolve("data/models"),
       NEXT_TELEMETRY_DISABLED: "1",
+      // Tests never start or use a real AI. Nothing listens here.
+      OLLAMA_URL: "http://127.0.0.1:9",
+      OLLAMA_PATH: "none",
+      ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

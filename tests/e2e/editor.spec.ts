@@ -39,11 +39,6 @@ test("typing a shortcut letter in the name doesn't trigger it", async ({ page })
   await expect(page.getByRole("button", { name: "Beach day, rename project" })).toBeFocused();
 });
 
-test("features that aren't built are disabled and labelled", async ({ page }) => {
-  const group = page.getByRole("group", { name: "Coming soon" });
-  await expect(group.getByRole("button", { name: "Generate edit" })).toBeDisabled();
-});
-
 test("a narrow window stays usable", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 800 });
   await expect(inspector(page)).toBeHidden();

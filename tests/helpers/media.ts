@@ -36,6 +36,7 @@ export async function makeFixtures(dir: string) {
     make("silent.mp4", ...picture("320x240", 1, "25"), ...h264),
     make("music.mp3", ...tone(2)),
     make("photo.png", ...picture("1200x800", 1, "1"), "-frames:v", "1"),
+    make("photo.jpg", ...picture("1200x800", 1, "1"), "-frames:v", "1"),
     make(
       "hdr.mp4",
       ...picture("640x360", 1, "30"),

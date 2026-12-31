@@ -1,11 +1,16 @@
 import "server-only";
+import fsp from "node:fs/promises";
 import type { Asset } from "@/features/media/schema";
+import { parseSilences } from "@/lib/speech/parse";
+import type { TimeRange } from "@/lib/time";
 import { AppError } from "@/server/errors";
 import {
   audioProxyArgs,
   colourSpaceArgs,
+  findSilencesArgs,
   imageProxyArgs,
   parseProgress,
+  pictureArgs,
   probeArgs,
   thumbnailArgs,
   videoProxyArgs,
@@ -52,6 +57,18 @@ export function createMediaTools(programs: { ffmpeg: string; ffprobe: string }) 
       await runProcess(programs.ffmpeg, args, { signal, timeoutMs: 60_000 });
     },
 
+    /** A small JPEG of one moment of a playback copy. */
+    async makePicture(
+      input: string,
+      output: string,
+      atMs: number | null,
+      signal?: AbortSignal,
+    ): Promise<Uint8Array> {
+      const args = pictureArgs(input, output, atMs);
+      await runProcess(programs.ffmpeg, args, { signal, timeoutMs: 60_000 });
+      return fsp.readFile(output);
+    },
+
     async makeProxy(
       input: string,
       output: string,
@@ -71,6 +88,12 @@ export function createMediaTools(programs: { ffmpeg: string; ffprobe: string }) 
           if (progress !== null) options.onProgress(progress);
         },
       });
+    },
+
+    /** The pauses in a file's sound. */
+    async findSilences(input: string, signal?: AbortSignal): Promise<TimeRange[]> {
+      const options = { signal, timeoutMs: 15 * 60_000 };
+      return parseSilences(await runProcess(programs.ffmpeg, findSilencesArgs(input), options));
     },
 
     /** FFmpeg's version, or null if it can't be run. */

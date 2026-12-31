@@ -1,5 +1,9 @@
 import "server-only";
+import fs from "node:fs";
 import path from "node:path";
+import { createOllamaServer } from "@/lib/ai/ollamaServer";
+import { createOllamaPlanner, type EditPlanner } from "@/lib/ai/ollama";
+import aiDefaults from "@/lib/config/aiDefaults.json";
 import { getEnv } from "@/lib/config/env";
 import { type AppDatabase, openDatabase } from "@/lib/db/client";
 import { createMediaTools, type MediaTools } from "@/lib/ffmpeg/mediaTools";
@@ -15,6 +19,7 @@ import { createProjectRepository } from "./repositories/projectRepository";
 import { createRenderJobRepository } from "./repositories/renderJobRepository";
 import { createTranscriptRepository } from "./repositories/transcriptRepository";
 import { type AssetService, createAssetService } from "./services/assetService";
+import { createDraftService, type DraftService } from "./services/draftService";
 import { createEditService, type EditService } from "./services/editService";
 import { createExportService, type ExportService } from "./services/exportService";
 import { createProjectService, type ProjectService } from "./services/projectService";
@@ -24,15 +29,26 @@ type Container = {
   db: AppDatabase;
   projects: ProjectService;
   assets: AssetService;
+  drafts: DraftService;
   edits: EditService;
   exports: ExportService;
   transcripts: TranscriptService;
   tools: MediaTools;
   transcriber: Transcriber;
+  planner: EditPlanner;
 };
 
 // Kept on globalThis so reloading code in development doesn't open a second connection.
 const holder = globalThis as typeof globalThis & { __breeldget?: Promise<Container> };
+
+/** Where Ollama's installers put it. */
+const findOllama = () =>
+  [
+    path.join(process.env.LOCALAPPDATA ?? "", "Programs", "Ollama", "ollama.exe"),
+    "/usr/local/bin/ollama",
+    "/opt/homebrew/bin/ollama",
+    "/usr/bin/ollama",
+  ].find((place) => fs.existsSync(place)) ?? null;
 
 async function start(): Promise<Container> {
   const env = getEnv();
@@ -49,15 +65,18 @@ async function start(): Promise<Container> {
         assets.resumeWork(id);
         transcripts.resumeWork(id);
         exports.failInterrupted(id);
+        drafts.forget(id);
       },
     },
   });
   const assetStorage = createAssetStorage(paths);
   const assetRepository = createAssetRepository(db);
+  const renderJobRepository = createRenderJobRepository(db);
   const edits = createEditService({
     repository: createEditRepository(db),
     assets: assetRepository,
     projects,
+    hasExports: renderJobRepository.existsForEdit,
   });
   const jobs = createJobQueue();
   const transcriber = createWhisperTranscriber({
@@ -73,7 +92,7 @@ async function start(): Promise<Container> {
     jobs,
   });
   const exports = createExportService({
-    repository: createRenderJobRepository(db),
+    repository: renderJobRepository,
     assets: assetRepository,
     edits,
     projects,
@@ -81,9 +100,33 @@ async function start(): Promise<Container> {
     renderer: createRenderer({ ffmpeg: env.FFMPEG_PATH, tools }),
     jobs,
   });
+  const ownUrl = aiDefaults.url;
+  const planner = createOllamaPlanner({
+    url: env.OLLAMA_URL ?? ownUrl,
+    model: env.AI_MODEL,
+    // An address in the settings means somebody else is in charge of starting it.
+    ...(env.OLLAMA_URL
+      ? {}
+      : {
+          ensureRunning: createOllamaServer({
+            url: ownUrl,
+            program: env.OLLAMA_PATH ?? findOllama(),
+          }),
+        }),
+  });
+  const drafts = createDraftService({
+    assets: assetRepository,
+    edits,
+    jobs,
+    planner,
+    projects,
+    storage: assetStorage,
+    tools,
+    transcripts,
+  });
   const assets = createAssetService({
     repository: assetRepository,
-    isUsed: edits.isAssetUsed,
+    findUse: edits.findUse,
     storage: assetStorage,
     tools,
     releaseFile: async (assetId) => {
@@ -106,7 +149,7 @@ async function start(): Promise<Container> {
   assets.resumeWork();
   transcripts.resumeWork();
   exports.failInterrupted();
-  return { db, projects, assets, edits, exports, transcripts, tools, transcriber };
+  return { db, projects, assets, drafts, edits, exports, transcripts, tools, transcriber, planner };
 }
 
 export function getContainer(): Promise<Container> {
@@ -122,4 +165,5 @@ export const getProjectService = async () => (await getContainer()).projects;
 export const getAssetService = async () => (await getContainer()).assets;
 export const getTranscriptService = async () => (await getContainer()).transcripts;
 export const getExportService = async () => (await getContainer()).exports;
+export const getDraftService = async () => (await getContainer()).drafts;
 export const getEditService = async () => (await getContainer()).edits;

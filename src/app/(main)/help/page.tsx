@@ -42,7 +42,8 @@ export default function HelpPage() {
         and frame rate. Changes save on their own. You can import video, images, audio and reference
         videos, and play them. You can arrange, trim and split footage on the timeline. You can add
         music with fades, and captions made from speech or typed by hand, and export the result as
-        an MP4. AI edits are coming soon.
+        an MP4. Generate edit makes a first cut for you from a short description. It is saved beside
+        your own edits, and you can change anything in it.
       </p>
     </>
   );

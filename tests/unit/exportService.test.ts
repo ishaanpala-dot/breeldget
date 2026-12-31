@@ -58,7 +58,12 @@ async function setUp(work: Work) {
     repository: createProjectRepository(db),
     storage: createProjectStorage(paths),
   });
-  const edits = createEditService({ repository: createEditRepository(db), assets, projects });
+  const edits = createEditService({
+    repository: createEditRepository(db),
+    assets,
+    projects,
+    hasExports: repository.existsForEdit,
+  });
   const render = vi.fn(work);
   const exports = createExportService({
     repository,
@@ -161,7 +166,7 @@ describe("export service", () => {
       () =>
         exports.start(projectId, { ...options, ...change }, pictures);
     expect(start({ revision: 0 })).toThrow(/another tab/);
-    expect(start({ editId: randomUUID() })).toThrow(/another tab/);
+    expect(start({ editId: randomUUID() })).toThrow(/doesn’t exist/);
     expect(start({}, new Map())).toThrow(/caption/);
     const [id] = captions.keys();
     expect(start({}, new Map([[id!, png(1080, 1080)]]))).toThrow(/caption/);

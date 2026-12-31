@@ -21,10 +21,13 @@ export function ClipInspector({
   clip,
   asset,
   frameRate,
+  reason,
 }: {
   clip: TimelineClip;
   asset: AssetView;
   frameRate: number;
+  /** Why the AI chose this clip, if it did. */
+  reason?: string;
 }) {
   const edit = useEditor((state) => state.edit);
   const { clips, locked } = useEditor((state) => getVideoTrack(state.timeline));
@@ -43,6 +46,13 @@ export function ClipInspector({
         </p>
       </div>
       {locked && <p className="text-ink-soft">The video track is locked. Unlock it to edit.</p>}
+
+      {reason && (
+        <section>
+          <h3 className="text-ink-soft">Why the AI chose this</h3>
+          <p className="mt-1 break-words">{reason}</p>
+        </section>
+      )}
 
       <section>
         <h3 className="text-ink-soft">On the timeline</h3>

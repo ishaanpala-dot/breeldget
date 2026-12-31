@@ -9,15 +9,19 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const env = getEnv();
-  const { tools, transcriber } = await getContainer();
-  const [ffmpeg, speechProblem] = await Promise.all([tools.getVersion(), transcriber.getProblem()]);
+  const { planner, tools, transcriber } = await getContainer();
+  const [ffmpeg, speechProblem, aiProblem] = await Promise.all([
+    tools.getVersion(),
+    transcriber.getProblem(),
+    planner.getProblem(),
+  ]);
   const rows = [
     ["Data folder", path.resolve(env.BREELDGET_DATA_DIR)],
     ["Largest file to import", `${env.MAX_UPLOAD_MB.toLocaleString("en")} MB`],
     ["Longest video to import", `${Math.round(env.MAX_MEDIA_DURATION_SECONDS / 60)} minutes`],
     ["FFmpeg", ffmpeg ? `Found (${ffmpeg})` : "Not found. Importing media needs it."],
     ["Speech recognition", speechProblem ?? "Ready. It runs on this computer."],
-    ["AI editing", "Not built yet"],
+    ["AI editing", aiProblem ?? `Ready, using ${planner.model}. It runs on this computer.`],
     ["Outside services", "None. Breeldget sends nothing off this computer."],
   ];
   return (

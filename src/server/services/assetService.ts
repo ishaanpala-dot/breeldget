@@ -30,7 +30,7 @@ export function createAssetService({
   jobs,
   projects,
   limits,
-  isUsed,
+  findUse,
   releaseFile,
   now = () => new Date(),
 }: {
@@ -41,7 +41,8 @@ export function createAssetService({
   projects: Pick<ProjectService, "get" | "touch">;
   limits: { maxBytes: number; maxDurationMs: number };
   /** Whether any edit still needs this file. */
-  isUsed: (projectId: string, assetId: string) => boolean;
+  /** The name of an edit that uses a file, if any does. */
+  findUse: (projectId: string, assetId: string) => string | null;
   /** Stops other work that is reading this file, or refuses if that work matters more. */
   releaseFile: (assetId: string) => Promise<void>;
   now?: () => Date;
@@ -207,10 +208,11 @@ export function createAssetService({
     /** Removes Breeldget's copy. The file it was imported from is never touched. */
     async delete(projectId: string, assetId: string): Promise<void> {
       const asset = get(projectId, assetId);
-      if (isUsed(projectId, assetId)) {
+      const usedIn = findUse(projectId, assetId);
+      if (usedIn) {
         throw new AppError(
           "conflict",
-          "This file is used on the timeline. Delete its clips there first.",
+          `This file is used in “${usedIn}”. Delete its clips there first.`,
         );
       }
       await releaseFile(assetId);

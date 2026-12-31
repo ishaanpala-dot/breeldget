@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aiNotesSchema } from "@/features/ai/schema";
 import { findOverlap, type TimeRange } from "@/lib/time";
 import { idSchema, msSchema, positiveMsSchema, timestampSchema } from "@/lib/validation/primitives";
 
@@ -145,6 +146,19 @@ export const editVersionSchema = z.strictObject({
   status: z.enum(["draft", "ready", "archived"]),
   /** Goes up with every save, so two open tabs can't silently overwrite each other. */
   revision: z.number().int().nonnegative(),
+  /** When it was last changed. Missing if it never was. */
+  updatedAt: timestampSchema.optional(),
+  /** Only on edits the AI made. */
+  ai: aiNotesSchema.optional(),
+});
+
+/** Enough to list an edit without loading its timeline. */
+export const editSummarySchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  createdAt: timestampSchema,
+  durationMs: msSchema,
+  byAi: z.boolean(),
 });
 
 export const saveTimelineInputSchema = z.strictObject({
@@ -154,3 +168,4 @@ export const saveTimelineInputSchema = z.strictObject({
 
 export type Timeline = z.infer<typeof timelineSchema>;
 export type EditVersion = z.infer<typeof editVersionSchema>;
+export type EditSummary = z.infer<typeof editSummarySchema>;

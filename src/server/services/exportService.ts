@@ -57,7 +57,7 @@ export function createExportService({
 }: {
   repository: RenderJobRepository;
   assets: Pick<AssetRepository, "listByProject">;
-  edits: Pick<EditService, "getCurrent">;
+  edits: Pick<EditService, "get">;
   projects: Pick<ProjectService, "get">;
   storage: AssetStorage;
   renderer: Renderer;
@@ -97,8 +97,8 @@ export function createExportService({
       { editId, revision, quality }: StartExportInput,
       captions: Map<string, Uint8Array>,
     ): RenderJobView {
-      const edit = edits.getCurrent(projectId);
-      if (edit.id !== editId || edit.revision !== revision) {
+      const edit = edits.get(projectId, editId);
+      if (edit.revision !== revision) {
         throw new AppError(
           "conflict",
           "This edit was changed in another tab. Reload this page, then export again.",

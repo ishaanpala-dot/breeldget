@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ProjectSettingsFields } from "@/components/projects/ProjectSettingsFields";
+import type { DraftView } from "@/features/ai/schema";
 import { DEFAULT_CAPTION_STYLE } from "@/features/captions/styles";
 import type { AssetView } from "@/features/media/schema";
 import type { Project } from "@/features/projects/schema";
@@ -16,7 +18,7 @@ import {
 import { addAudio, addCaption, deleteItem, splitAudioAt } from "@/features/timeline/placed";
 import type { TranscriptView } from "@/features/speech/schema";
 import type { RenderJobView } from "@/features/rendering/schema";
-import type { EditVersion } from "@/features/timeline/schema";
+import type { EditSummary, EditVersion } from "@/features/timeline/schema";
 import { frameToMs, msToFrame } from "@/lib/time";
 import {
   createEditorStore,
@@ -24,6 +26,11 @@ import {
   useEditor,
   useEditorStore,
 } from "@/stores/editorStore";
+import { deleteEdit } from "@/lib/api/editsClient";
+import { AiSummary } from "./ai/AiSummary";
+import { EditMenu } from "./ai/EditMenu";
+import { type DraftForm, GenerateDialog } from "./ai/GenerateDialog";
+import { useDraft } from "./ai/useDraft";
 import { AssetInspector } from "./AssetInspector";
 import { AssetPreview } from "./AssetPreview";
 import { AudioInspector } from "./inspector/AudioInspector";
@@ -48,6 +55,8 @@ type Props = {
   initialProject: Project;
   initialAssets: AssetView[];
   initialEdit: EditVersion;
+  edits: EditSummary[];
+  initialDraft: DraftView | null;
   initialTranscripts: TranscriptView[];
   initialExports: RenderJobView[];
   maxUploadBytes: number;
@@ -72,10 +81,13 @@ function Editor({
   initialProject,
   initialAssets,
   initialEdit,
+  edits,
+  initialDraft,
   initialTranscripts,
   initialExports,
   maxUploadBytes,
 }: Props) {
+  const router = useRouter();
   const store = useEditorStore();
   const projectSave = useProjectAutosave(initialProject);
   const timelineSave = useTimelineAutosave(initialEdit, store);
@@ -85,6 +97,15 @@ function Editor({
   const speech = useSpeech(project.id, initialTranscripts, store);
   const exports = useExports(project.id, initialExports);
   const [exportOpen, setExportOpen] = useState(false);
+  const draft = useDraft(project.id, initialEdit.id, initialDraft);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [draftForm, setDraftForm] = useState<DraftForm>({
+    brief: initialEdit.brief,
+    targetMs: initialEdit.ai?.targetMs ?? 30_000,
+    captions: true,
+    musicId: null,
+    leftOut: [],
+  });
   const saveState = combine(projectSave.saveState, timelineSave.saveState);
   const { isWide, panels, setPanel } = useEditorPanels();
   const [showGuides, setShowGuides] = useState(true);
@@ -95,6 +116,14 @@ function Editor({
     selection?.type === "asset" ? media.assets.find((asset) => asset.id === selection.id) : null;
   const selected = selection?.type === "clip" ? findItem(timeline, selection.id) : null;
   const [newCaptionId, setNewCaptionId] = useState<string | null>(null);
+
+  /** Opening another edit reloads the editor, so nothing may be under way. */
+  const blockedBy = media.uploads.some((upload) => upload.status !== "failed")
+    ? "Wait for the import to finish before opening another edit."
+    : saveState.status !== "saved"
+      ? "Your latest changes need to be saved first."
+      : null;
+  const openEdit = (editId: string) => router.push(`/projects/${project.id}?edit=${editId}`);
 
   const togglePanel = (side: PanelSide) => setPanel(side, !panels[side]);
   const toggleGuides = () => setShowGuides((shown) => !shown);
@@ -251,11 +280,13 @@ function Editor({
           clip={selected.item}
           asset={source}
           frameRate={frameRate}
+          reason={initialEdit.ai?.reasons.find(({ clipId }) => clipId === selected.item.id)?.reason}
         />
       );
     }
     return (
       <>
+        {initialEdit.ai && <AiSummary brief={initialEdit.brief} ai={initialEdit.ai} />}
         <h2 className="font-semibold">Project settings</h2>
         <p className="text-ink-soft mt-1 mb-4">
           Nothing is selected, so these apply to the project.
@@ -280,6 +311,23 @@ function Editor({
           if (timelineSave.saveState.status === "error") void timelineSave.retry();
         }}
         onTogglePanel={togglePanel}
+        editMenu={
+          <EditMenu
+            edits={edits}
+            currentId={initialEdit.id}
+            blockedBy={blockedBy}
+            onOpen={openEdit}
+            onDelete={async () => {
+              await deleteEdit(initialEdit);
+              router.replace(`/projects/${project.id}`);
+            }}
+          />
+        }
+        draft={draft.draft}
+        onGenerate={() => {
+          store.getState().setPlaying(false);
+          setGenerateOpen(true);
+        }}
         exports={exports}
         onExport={() => {
           store.getState().setPlaying(false);
@@ -287,6 +335,17 @@ function Editor({
           setExportOpen(true);
         }}
       />
+      {generateOpen && (
+        <GenerateDialog
+          assets={media.assets}
+          draft={draft}
+          form={draftForm}
+          onChange={setDraftForm}
+          blockedBy={blockedBy}
+          onOpenEdit={openEdit}
+          onClose={() => setGenerateOpen(false)}
+        />
+      )}
       {exportOpen && (
         <ExportDialog
           project={project}
