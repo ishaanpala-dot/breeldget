@@ -15,6 +15,7 @@ import {
 } from "@/features/timeline/operations";
 import { addAudio, addCaption, deleteItem, splitAudioAt } from "@/features/timeline/placed";
 import type { TranscriptView } from "@/features/speech/schema";
+import type { RenderJobView } from "@/features/rendering/schema";
 import type { EditVersion } from "@/features/timeline/schema";
 import { frameToMs, msToFrame } from "@/lib/time";
 import {
@@ -28,6 +29,8 @@ import { AssetPreview } from "./AssetPreview";
 import { AudioInspector } from "./inspector/AudioInspector";
 import { CaptionInspector } from "./inspector/CaptionInspector";
 import { ClipInspector } from "./inspector/ClipInspector";
+import { ExportDialog } from "./export/ExportDialog";
+import { useExports } from "./export/useExports";
 import { InspectorPanel } from "./InspectorPanel";
 import { LibraryPanel } from "./LibraryPanel";
 import { PreviewPanel } from "./PreviewPanel";
@@ -46,6 +49,7 @@ type Props = {
   initialAssets: AssetView[];
   initialEdit: EditVersion;
   initialTranscripts: TranscriptView[];
+  initialExports: RenderJobView[];
   maxUploadBytes: number;
 };
 
@@ -69,6 +73,7 @@ function Editor({
   initialAssets,
   initialEdit,
   initialTranscripts,
+  initialExports,
   maxUploadBytes,
 }: Props) {
   const store = useEditorStore();
@@ -78,6 +83,9 @@ function Editor({
   const { frameRate } = project.settings;
   const media = useAssets(project.id, initialAssets, maxUploadBytes);
   const speech = useSpeech(project.id, initialTranscripts, store);
+  const exports = useExports(project.id, initialExports);
+  const [exportOpen, setExportOpen] = useState(false);
+  const saveState = combine(projectSave.saveState, timelineSave.saveState);
   const { isWide, panels, setPanel } = useEditorPanels();
   const [showGuides, setShowGuides] = useState(true);
 
@@ -264,7 +272,7 @@ function Editor({
     <div className="flex h-dvh min-h-[36rem] flex-col">
       <TopBar
         project={project}
-        saveState={combine(projectSave.saveState, timelineSave.saveState)}
+        saveState={saveState}
         panels={panels}
         onRename={(name) => projectSave.save({ name })}
         onRetrySave={() => {
@@ -272,7 +280,25 @@ function Editor({
           if (timelineSave.saveState.status === "error") void timelineSave.retry();
         }}
         onTogglePanel={togglePanel}
+        exports={exports}
+        onExport={() => {
+          store.getState().setPlaying(false);
+          exports.markSeen();
+          setExportOpen(true);
+        }}
       />
+      {exportOpen && (
+        <ExportDialog
+          project={project}
+          exports={exports}
+          saveState={saveState}
+          getSaved={timelineSave.getSaved}
+          onClose={() => {
+            exports.markSeen();
+            setExportOpen(false);
+          }}
+        />
+      )}
       <main className="relative flex min-h-0 flex-1">
         <LibraryPanel
           open={panels.left}

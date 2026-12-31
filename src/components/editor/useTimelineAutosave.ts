@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { EditVersion, Timeline } from "@/features/timeline/schema";
 import { saveTimeline } from "@/lib/api/editsClient";
 import type { EditorStore } from "@/stores/editorStore";
@@ -24,5 +24,8 @@ export function useTimelineAutosave(edit: EditVersion, store: EditorStore) {
     [store, save],
   );
 
-  return { saveState, retry };
+  /** The last save that succeeded. */
+  const getSaved = useCallback(() => ({ editId: edit.id, revision: revision.current }), [edit.id]);
+
+  return { saveState, retry, getSaved };
 }

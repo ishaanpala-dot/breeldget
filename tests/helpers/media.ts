@@ -17,6 +17,8 @@ export function hasFfmpeg(): boolean {
 
 /** Makes tiny synthetic files, so no real footage is ever committed. */
 export async function makeFixtures(dir: string) {
+  // Playwright can run a file's `afterAll`, then more of its tests, without reloading the file.
+  fs.mkdirSync(dir, { recursive: true });
   const file = (name: string) => path.join(dir, name);
   const make = (name: string, ...args: string[]) =>
     run(ffmpeg, ["-v", "error", "-y", ...args, file(name)]);

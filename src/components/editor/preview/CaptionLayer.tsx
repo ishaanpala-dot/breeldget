@@ -1,69 +1,36 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { CAPTION_SIDE_MARGIN, getCaptionPreset, SAFE_AREA } from "@/features/captions/styles";
+import { useEffect, useRef, useState } from "react";
 import { getTrack } from "@/features/timeline/operations";
 import { findCaptionAt } from "@/features/timeline/placed";
-import type { Caption } from "@/features/timeline/schema";
 import { useEditor } from "@/stores/editorStore";
+import { CaptionText } from "./CaptionText";
 
-const percent = (share: number) => `${share * 100}%`;
-/** Sizes are shares of the canvas's shorter side, which `cqmin` measures on the frame. */
-const onCanvas = (share: number) => `${share * 100}cqmin`;
-
-const PLACES: Record<Caption["style"]["position"], CSSProperties> = {
-  top: { top: percent(SAFE_AREA.top) },
-  centre: { top: "50%", transform: "translateY(-50%)" },
-  bottom: { bottom: percent(SAFE_AREA.bottom) },
-};
-
-/** The caption at the playhead. Its parent must be a size container shaped like the canvas. */
-export function CaptionLayer() {
+/** The caption at the playhead. Its parent must be shaped like the canvas. */
+export function CaptionLayer({ canvas }: { canvas: { width: number; height: number } }) {
   const caption = useEditor((state) =>
     getTrack(state.timeline, "captions").muted
       ? null
       : findCaptionAt(state.timeline, state.playheadMs),
   );
-  if (!caption) return null;
-  const preset = getCaptionPreset(caption.style.presetId);
+  const layer = useRef<HTMLDivElement>(null);
+  const [shownWidth, setShownWidth] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setShownWidth(entry!.contentRect.width));
+    observer.observe(layer.current!);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div
-      data-testid="caption-preview"
-      className="pointer-events-none absolute text-center"
-      style={{
-        ...PLACES[caption.style.position],
-        left: percent(CAPTION_SIDE_MARGIN),
-        right: percent(CAPTION_SIDE_MARGIN),
-        fontFamily: `"${preset.fontFamily}", Arial, sans-serif`,
-        fontWeight: preset.fontWeight,
-        fontSize: onCanvas(preset.size),
-        lineHeight: 1.25,
-        color: preset.colour,
-        textTransform: preset.uppercase ? "uppercase" : "none",
-        textWrap: "balance",
-        whiteSpace: "pre-line",
-        overflowWrap: "anywhere",
-        // Half of a stroke falls inside the letters, where the fill covers it.
-        WebkitTextStroke: preset.outline
-          ? `${onCanvas(preset.outline.width * 2)} ${preset.outline.colour}`
-          : undefined,
-        paintOrder: "stroke fill",
-      }}
-    >
-      <span
-        style={
-          preset.background
-            ? {
-                backgroundColor: preset.background,
-                boxDecorationBreak: "clone",
-                WebkitBoxDecorationBreak: "clone",
-                padding: "0.1em 0.35em",
-              }
-            : undefined
-        }
-      >
-        {caption.text}
-      </span>
+    <div ref={layer} className="pointer-events-none absolute inset-0 overflow-hidden">
+      {caption && shownWidth > 0 && (
+        <div
+          className="absolute top-0 left-0 origin-top-left"
+          style={{ ...canvas, transform: `scale(${shownWidth / canvas.width})` }}
+        >
+          <CaptionText caption={caption} canvas={canvas} />
+        </div>
+      )}
     </div>
   );
 }

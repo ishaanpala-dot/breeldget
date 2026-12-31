@@ -6,6 +6,7 @@ import type { Project } from "@/features/projects/schema";
 import { Button } from "@/components/shared/Button";
 import { useEditor } from "@/stores/editorStore";
 import { ProjectTitle } from "./ProjectTitle";
+import type { Exports } from "./export/useExports";
 import type { PanelSide } from "./useEditorPanels";
 import type { SaveState } from "./useSaveQueue";
 
@@ -37,6 +38,8 @@ export function TopBar({
   onRename,
   onRetrySave,
   onTogglePanel,
+  exports,
+  onExport,
 }: {
   project: Project;
   saveState: SaveState;
@@ -44,7 +47,10 @@ export function TopBar({
   onRename: (name: string) => void;
   onRetrySave: () => void;
   onTogglePanel: (side: PanelSide) => void;
+  exports: Pick<Exports, "active" | "unseen">;
+  onExport: () => void;
 }) {
+  const { active, unseen } = exports;
   const canUndo = useEditor((state) => state.past.length > 0);
   const canRedo = useEditor((state) => state.future.length > 0);
   const undo = useEditor((state) => state.undo);
@@ -90,11 +96,17 @@ export function TopBar({
         className="hidden shrink-0 items-center gap-1 md:flex"
       >
         <Button disabled>Generate edit</Button>
-        <Button disabled>Export</Button>
         <span aria-hidden className="text-ink-faint mx-1 text-xs">
           Coming soon
         </span>
       </div>
+      <Button variant="primary" onClick={onExport}>
+        {active
+          ? `Exporting ${Math.floor(active.progress * 100)}%`
+          : unseen
+            ? "Export finished"
+            : "Export"}
+      </Button>
 
       <div className="border-line flex gap-1 md:border-l md:pl-2">
         <button

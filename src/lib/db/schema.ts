@@ -75,3 +75,25 @@ export const editVersions = sqliteTable(
   },
   (table) => [index("edit_versions_project_id_idx").on(table.projectId)],
 );
+
+export const renderJobs = sqliteTable(
+  "render_jobs",
+  {
+    id: text("id").primaryKey(),
+    editVersionId: text("edit_version_id")
+      .notNull()
+      .references(() => editVersions.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    quality: text("quality").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    frameRate: integer("frame_rate").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    outputPath: text("output_path"),
+    sizeBytes: integer("size_bytes"),
+    error: text("error"),
+    createdAt: text("created_at").notNull(),
+    completedAt: text("completed_at"),
+  },
+  (table) => [index("render_jobs_edit_version_id_idx").on(table.editVersionId)],
+);

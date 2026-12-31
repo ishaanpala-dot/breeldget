@@ -6,14 +6,17 @@ import { createMediaTools, type MediaTools } from "@/lib/ffmpeg/mediaTools";
 import { createAssetStorage } from "@/lib/filesystem/assetStorage";
 import { createDataPaths } from "@/lib/filesystem/paths";
 import { createProjectStorage } from "@/lib/filesystem/projectStorage";
+import { createRenderer } from "@/lib/rendering/renderer";
 import { createWhisperTranscriber, type Transcriber } from "@/lib/speech/whisper";
 import { createJobQueue } from "./jobs/jobQueue";
 import { createAssetRepository } from "./repositories/assetRepository";
 import { createEditRepository } from "./repositories/editRepository";
 import { createProjectRepository } from "./repositories/projectRepository";
+import { createRenderJobRepository } from "./repositories/renderJobRepository";
 import { createTranscriptRepository } from "./repositories/transcriptRepository";
 import { type AssetService, createAssetService } from "./services/assetService";
 import { createEditService, type EditService } from "./services/editService";
+import { createExportService, type ExportService } from "./services/exportService";
 import { createProjectService, type ProjectService } from "./services/projectService";
 import { createTranscriptService, type TranscriptService } from "./services/transcriptService";
 
@@ -22,6 +25,7 @@ type Container = {
   projects: ProjectService;
   assets: AssetService;
   edits: EditService;
+  exports: ExportService;
   transcripts: TranscriptService;
   tools: MediaTools;
   transcriber: Transcriber;
@@ -39,11 +43,12 @@ async function start(): Promise<Container> {
     repository: createProjectRepository(db),
     storage: createProjectStorage(paths),
     mediaWork: {
-      // Speech recognition shares the queue, so this stops both.
+      // Speech recognition and exports share the queue, so this stops them all.
       stop: (id) => assets.stopWork(id),
       resume: (id) => {
         assets.resumeWork(id);
         transcripts.resumeWork(id);
+        exports.failInterrupted(id);
       },
     },
   });
@@ -67,12 +72,24 @@ async function start(): Promise<Container> {
     transcriber,
     jobs,
   });
+  const exports = createExportService({
+    repository: createRenderJobRepository(db),
+    assets: assetRepository,
+    edits,
+    projects,
+    storage: assetStorage,
+    renderer: createRenderer({ ffmpeg: env.FFMPEG_PATH, tools }),
+    jobs,
+  });
   const assets = createAssetService({
     repository: assetRepository,
     isUsed: edits.isAssetUsed,
     storage: assetStorage,
     tools,
-    releaseFile: transcripts.release,
+    releaseFile: async (assetId) => {
+      exports.checkNotReading(assetId);
+      await transcripts.release(assetId);
+    },
     jobs,
     projects,
     limits: {
@@ -88,7 +105,8 @@ async function start(): Promise<Container> {
   });
   assets.resumeWork();
   transcripts.resumeWork();
-  return { db, projects, assets, edits, transcripts, tools, transcriber };
+  exports.failInterrupted();
+  return { db, projects, assets, edits, exports, transcripts, tools, transcriber };
 }
 
 export function getContainer(): Promise<Container> {
@@ -103,4 +121,5 @@ export function getContainer(): Promise<Container> {
 export const getProjectService = async () => (await getContainer()).projects;
 export const getAssetService = async () => (await getContainer()).assets;
 export const getTranscriptService = async () => (await getContainer()).transcripts;
+export const getExportService = async () => (await getContainer()).exports;
 export const getEditService = async () => (await getContainer()).edits;

@@ -41,9 +41,7 @@ test("typing a shortcut letter in the name doesn't trigger it", async ({ page })
 
 test("features that aren't built are disabled and labelled", async ({ page }) => {
   const group = page.getByRole("group", { name: "Coming soon" });
-  for (const name of ["Generate edit", "Export"]) {
-    await expect(group.getByRole("button", { name })).toBeDisabled();
-  }
+  await expect(group.getByRole("button", { name: "Generate edit" })).toBeDisabled();
 });
 
 test("a narrow window stays usable", async ({ page }) => {

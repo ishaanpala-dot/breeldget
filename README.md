@@ -4,7 +4,7 @@ A free, local-first video editor for Instagram Reels and other short vertical vi
 
 The goal: add your raw footage, describe the video you want, get an AI-made first cut on a real timeline, refine it, and export. Everything happens in one app on your own computer, using free and open-source tools.
 
-**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, then arrange, trim, split and play your footage on a timeline. You can add music with fades, and captions, either typed or made from the speech in your footage. AI edits and export are not built yet.
+**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, then arrange, trim, split and play your footage on a timeline. You can add music with fades, and captions, either typed or made from the speech in your footage. You can export the result as an MP4 ready to post. AI edits are not built yet.
 
 ## Run it
 
@@ -53,7 +53,7 @@ It also needs a copy of FFmpeg that includes Whisper. The Windows one above does
 - `src/features`: data formats and rules, with no interface or database code
 - `src/server`: the services and database access behind `src/app/api`
 - `src/server/jobs`: the queue that converts media in the background
-- `src/lib`: FFmpeg commands, speech recognition, database connection, managed files, settings and time conversion
+- `src/lib`: FFmpeg commands, speech recognition, rendering, database connection, managed files, settings and time conversion
 - `src/stores`: the open editor's state, including undo history
 - `src/components`: the dashboard and editor
 - `drizzle`: database migrations, applied automatically at start
@@ -67,7 +67,7 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change where d
 ## Importing media
 
 - Breeldget copies each file into the project and never changes the original. It checks what a file really is, whatever its name says.
-- It also makes a smaller copy for smooth playback. Exports will use the original.
+- It also makes a smaller copy for smooth playback. Exports use the original.
 - HEIC and AVIF photos aren't supported yet. Save them as JPEG first.
 
 ## Editing
@@ -77,6 +77,12 @@ Add footage to the timeline with its + button, or drag it there. Clips always si
 Captions can go anywhere on the edit, and each one moves with the clip it starts on. To caption speech, open the Captions panel and choose “Make captions from speech”. Check the result, because speech recognition makes mistakes, especially with noise, names or music. Lines that two models disagree about are left out unless you ask for them. Captions can appear up to about half a second early or late.
 
 Music stays where you put it and stops when the video ends, fading out by then if you gave it a fade.
+
+## Exporting
+
+Press Export to make an MP4 (H.264 video, AAC sound) at the project's canvas size and frame rate. You can keep editing while it runs, but it uses the edit as it was when you started. Finished videos are kept in the project, where you can play, download or delete them. A new export never replaces an old one.
+
+Use Chrome, Edge or Firefox if your edit has captions. The browser draws them, so they look the same as in the preview.
 
 ## Privacy
 

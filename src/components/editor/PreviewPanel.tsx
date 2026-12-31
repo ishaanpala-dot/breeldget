@@ -46,7 +46,7 @@ export function PreviewPanel({
             <>
               <VideoPlayer assets={assets} />
               <AudioPlayer assets={assets} />
-              <CaptionLayer />
+              <CaptionLayer canvas={{ width, height }} />
             </>
           )}
           {showGuides && (

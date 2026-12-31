@@ -6,6 +6,7 @@ import { getEnv } from "@/lib/config/env";
 import {
   getAssetService,
   getEditService,
+  getExportService,
   getProjectService,
   getTranscriptService,
 } from "@/server/container";
@@ -33,6 +34,7 @@ export default async function ProjectPage({ params }: Props) {
   if (!project) notFound();
   const assets = (await getAssetService()).list(project.id);
   const transcripts = (await getTranscriptService()).list(project.id);
+  const exports = (await getExportService()).list(project.id);
   const edit = (await getEditService()).getCurrent(project.id);
   return (
     <EditorShell
@@ -41,6 +43,7 @@ export default async function ProjectPage({ params }: Props) {
       initialAssets={assets}
       initialEdit={edit}
       initialTranscripts={transcripts}
+      initialExports={exports}
       maxUploadBytes={getEnv().MAX_UPLOAD_MB * 1024 ** 2}
     />
   );

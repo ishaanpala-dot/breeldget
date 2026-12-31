@@ -19,7 +19,13 @@ const FORMATS = [
   "webp_pipe",
 ].join(",");
 
-const safeInput = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS];
+export const safeInput = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS];
+
+/** Asks which colour standard a video says it uses. */
+export function colourSpaceArgs(input: string): string[] {
+  const entry = ["-show_entries", "stream=color_space", "-of", "csv=p=0"];
+  return ["-v", "error", ...safeInput, "-select_streams", "V:0", ...entry, input];
+}
 
 const PROXY_SHORT_SIDE = 720;
 const PROXY_MAX_FPS = 30;
@@ -47,7 +53,7 @@ export function probeArgs(input: string): string[] {
   ];
 }
 
-const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
+export const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
 
 /** Shrinks to the given short side, keeping the shape. Never enlarges. */
 export function fitShortSide(size: { width: number; height: number }, shortSide: number) {
@@ -55,25 +61,25 @@ export function fitShortSide(size: { width: number; height: number }, shortSide:
   return { width: even(size.width * factor), height: even(size.height * factor) };
 }
 
+/** Phone HDR looks grey and washed out unless it is converted to normal range. */
+export const HDR_TO_NORMAL = [
+  "zscale=t=linear:npl=100",
+  "format=gbrpf32le",
+  "tonemap=hable:desat=0",
+  "zscale=p=bt709:t=bt709:m=bt709:r=tv",
+];
+
 function videoFilter(input: VisualInput, shortSide: number, first?: string): string {
   const { width, height } = fitShortSide(input, shortSide);
   const filters = [first, `scale=${width}:${height}`, "setsar=1"];
-  if (input.hdr) {
-    // Phone HDR looks grey and washed out unless it is converted to normal range.
-    filters.push(
-      "zscale=t=linear:npl=100",
-      "format=gbrpf32le",
-      "tonemap=hable:desat=0",
-      "zscale=p=bt709:t=bt709:m=bt709:r=tv",
-    );
-  }
+  if (input.hdr) filters.push(...HDR_TO_NORMAL);
   filters.push("format=yuv420p");
   return filters.filter(Boolean).join(",");
 }
 
-const common = ["-hide_banner", "-nostdin", "-v", "error", "-y"];
+export const common = ["-hide_banner", "-nostdin", "-v", "error", "-y"];
 /** Drops tags such as the GPS position phones embed. The original keeps them. */
-const dropMetadata = ["-map_metadata", "-1", "-map_chapters", "-1"];
+export const dropMetadata = ["-map_metadata", "-1", "-map_chapters", "-1"];
 
 export function thumbnailArgs(input: string, output: string, visual: VisualInput): string[] {
   // Skips the first moments, which are often black or shaky.
@@ -208,7 +214,7 @@ export function imageProxyArgs(input: string, output: string, visual: VisualInpu
 export const escapeFilterValue = (value: string) =>
   value.replace(/[\\':]/g, "\\$&").replace(/[\\'[\],;]/g, "\\$&");
 
-const seconds = (ms: number) => (ms / 1000).toFixed(3);
+export const seconds = (ms: number) => (ms / 1000).toFixed(3);
 
 /** Writes each recognised word to `output`. Must run in the folder holding the model. */
 export function whisperArgs(options: {

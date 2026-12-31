@@ -176,8 +176,16 @@ describe("media and render records", () => {
     const job = {
       id: randomUUID(),
       editVersionId: randomUUID(),
-      progress: 1,
+      quality: "high",
+      width: 1080,
+      height: 1920,
+      frameRate: 30,
+      durationMs: 1000,
+      outputPath: null,
+      sizeBytes: null,
+      error: null,
       createdAt: new Date().toISOString(),
+      completedAt: null,
     };
     expect(renderJobSchema.safeParse({ ...job, status: "succeeded" }).success).toBe(false);
     expect(renderJobSchema.safeParse({ ...job, status: "failed" }).success).toBe(false);

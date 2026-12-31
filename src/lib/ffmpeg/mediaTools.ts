@@ -3,6 +3,7 @@ import type { Asset } from "@/features/media/schema";
 import { AppError } from "@/server/errors";
 import {
   audioProxyArgs,
+  colourSpaceArgs,
   imageProxyArgs,
   parseProgress,
   probeArgs,
@@ -37,6 +38,13 @@ export function createMediaTools(programs: { ffmpeg: string; ffprobe: string }) 
         );
       }
       return parseProbe(json);
+    },
+
+    /** Whether a video says which colour standard it uses. Many files leave it out. */
+    async hasColourSpace(input: string, signal?: AbortSignal): Promise<boolean> {
+      const options = { signal, timeoutMs: 60_000 };
+      const text = (await runProcess(programs.ffprobe, colourSpaceArgs(input), options)).trim();
+      return /^\w+/.test(text) && !text.startsWith("unknown");
     },
 
     async makeThumbnail(input: string, output: string, info: Described, signal?: AbortSignal) {

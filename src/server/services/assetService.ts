@@ -42,7 +42,7 @@ export function createAssetService({
   limits: { maxBytes: number; maxDurationMs: number };
   /** Whether any edit still needs this file. */
   isUsed: (projectId: string, assetId: string) => boolean;
-  /** Stops other work that is reading this file, so it can be deleted. */
+  /** Stops other work that is reading this file, or refuses if that work matters more. */
   releaseFile: (assetId: string) => Promise<void>;
   now?: () => Date;
 }) {
@@ -213,7 +213,8 @@ export function createAssetService({
           "This file is used on the timeline. Delete its clips there first.",
         );
       }
-      await Promise.all([jobs.cancel(assetId), releaseFile(assetId)]);
+      await releaseFile(assetId);
+      await jobs.cancel(assetId);
       const current = repository.find(assetId) ?? asset;
       repository.delete(assetId);
       projects.touch(projectId);

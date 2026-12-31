@@ -3,8 +3,8 @@ import { getRefusalReason } from "@/server/requestGuard";
 
 /**
  * Runs before every page and API route, so new routes are protected by default.
- * Uploads are the one exception: Next.js keeps only the first 10 MB of a request body that
- * passes through here, so the upload route does this check itself.
+ * Uploads and starting an export are the exceptions: Next.js keeps only the first 10 MB of a
+ * request body that passes through here, so those two routes do this check themselves.
  */
 export function proxy(request: NextRequest) {
   const reason = getRefusalReason(request);
@@ -16,6 +16,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|_next/webpack-hmr|api/projects/[^/]+/assets/upload$).*)",
+    "/((?!_next/static|_next/image|_next/webpack-hmr|api/projects/[^/]+/(?:assets/upload|exports/start)$).*)",
   ],
 };
