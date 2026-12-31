@@ -2,6 +2,7 @@
 
 import { AudioLines, Captions, Clapperboard, Film, Sparkles } from "lucide-react";
 import { Tabs } from "radix-ui";
+import { CaptionsSection } from "./CaptionsSection";
 import { MediaSection } from "./MediaSection";
 import type { useAssets } from "./useAssets";
 
@@ -31,6 +32,8 @@ export function LibraryPanel({
   selectedId,
   onSelect,
   onAdd,
+  frameRate,
+  onAddCaption,
 }: {
   open: boolean;
   onOpen: () => void;
@@ -38,6 +41,8 @@ export function LibraryPanel({
   selectedId: string | null;
   onSelect: (id: string) => void;
   onAdd: (id: string) => void;
+  frameRate: number;
+  onAddCaption: () => void;
 }) {
   return (
     <Tabs.Root
@@ -91,9 +96,7 @@ export function LibraryPanel({
           />
         </Tabs.Content>
         <Tabs.Content value="captions" className="p-4">
-          <ComingSoon title="Captions">
-            Captions made from the speech in your footage are coming soon.
-          </ComingSoon>
+          <CaptionsSection frameRate={frameRate} onAdd={onAddCaption} />
         </Tabs.Content>
         <Tabs.Content value="audio" className="p-4">
           <MediaSection

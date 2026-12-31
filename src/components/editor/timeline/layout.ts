@@ -1,8 +1,10 @@
-export const HEADER_WIDTH = 112;
+export const HEADER_WIDTH = 124;
 /** Room after the last clip, so there is somewhere to drop the next one. */
 export const TAIL_WIDTH = 240;
 export const SNAP_PIXELS = 8;
+/** Footage and audio are told apart by type, because only the type is known mid-drag. */
 export const ASSET_DRAG_TYPE = "application/x-breeldget-asset";
+export const AUDIO_DRAG_TYPE = "application/x-breeldget-audio";
 
 export const toPixels = (ms: number, zoom: number) => (ms / 1000) * zoom;
 export const toMs = (pixels: number, zoom: number) => (pixels / zoom) * 1000;

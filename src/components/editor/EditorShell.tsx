@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { ProjectSettingsFields } from "@/components/projects/ProjectSettingsFields";
+import { DEFAULT_CAPTION_STYLE } from "@/features/captions/styles";
 import type { AssetView } from "@/features/media/schema";
 import type { Project } from "@/features/projects/schema";
 import {
   countUses,
   deleteClip,
-  findClip,
+  findItem,
   getVideoTrack,
   insertClip,
   splitClipAt,
 } from "@/features/timeline/operations";
+import { addAudio, addCaption, deleteItem, splitAudioAt } from "@/features/timeline/placed";
 import type { EditVersion } from "@/features/timeline/schema";
 import { frameToMs, msToFrame } from "@/lib/time";
 import {
@@ -22,7 +24,9 @@ import {
 } from "@/stores/editorStore";
 import { AssetInspector } from "./AssetInspector";
 import { AssetPreview } from "./AssetPreview";
-import { ClipInspector } from "./ClipInspector";
+import { AudioInspector } from "./inspector/AudioInspector";
+import { CaptionInspector } from "./inspector/CaptionInspector";
+import { ClipInspector } from "./inspector/ClipInspector";
 import { InspectorPanel } from "./InspectorPanel";
 import { LibraryPanel } from "./LibraryPanel";
 import { PreviewPanel } from "./PreviewPanel";
@@ -71,8 +75,8 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
   const selection = useEditor((state) => state.selection);
   const selectedAsset =
     selection?.type === "asset" ? media.assets.find((asset) => asset.id === selection.id) : null;
-  const selectedClip = selection?.type === "clip" ? findClip(timeline, selection.id) : null;
-  const clipAsset = media.assets.find((asset) => asset.id === selectedClip?.assetId);
+  const selected = selection?.type === "clip" ? findItem(timeline, selection.id) : null;
+  const [newCaptionId, setNewCaptionId] = useState<string | null>(null);
 
   const togglePanel = (side: PanelSide) => setPanel(side, !panels[side]);
   const toggleGuides = () => setShowGuides((shown) => !shown);
@@ -91,20 +95,66 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
     const id = crypto.randomUUID();
     const { edit, seek, select } = store.getState();
     edit((current) => insertClip(current, asset, index, id));
-    const clip = findClip(store.getState().timeline, id);
-    if (!clip) return; // The track is locked.
+    const added = findItem(store.getState().timeline, id);
+    if (added?.type !== "video") return; // The track is locked.
     select({ type: "clip", id });
-    seek(clip.timelineStartMs);
+    seek(added.item.timelineStartMs);
+  }
+
+  function insertAudio(assetId: string, timeMs?: number) {
+    const asset = media.assets.find((item) => item.id === assetId);
+    if (!asset || asset.status !== "ready") return;
+    const id = crypto.randomUUID();
+    const { edit, select } = store.getState();
+    edit((current) => addAudio(current, asset, id, timeMs), { track: "audio" });
+    if (findItem(store.getState().timeline, id)) select({ type: "clip", id });
+  }
+
+  function addToEnd(assetId: string) {
+    const isAudio = media.assets.some((item) => item.id === assetId && item.kind === "audio");
+    if (isAudio) insertAudio(assetId);
+    else insertAsset(assetId, getVideoTrack(timeline).clips.length);
+  }
+
+  function addCaptionAtPlayhead() {
+    const id = crypto.randomUUID();
+    const { edit, select, seek, playheadMs } = store.getState();
+    edit((current) => addCaption(current, playheadMs, id, DEFAULT_CAPTION_STYLE), {
+      track: "captions",
+    });
+    const added = findItem(store.getState().timeline, id);
+    if (added?.type !== "captions") return;
+    const { startMs, endMs } = added.item;
+    setNewCaptionId(id);
+    select({ type: "clip", id });
+    if (playheadMs < startMs || playheadMs >= endMs) seek(startMs);
+    setPanel("right", true);
+  }
+
+  /** What is selected on the timeline right now, for shortcuts and buttons. */
+  function getSelected() {
+    const { selection: current, timeline: latest } = store.getState();
+    return current?.type === "clip" ? findItem(latest, current.id) : null;
   }
 
   function split() {
     const { edit, playheadMs } = store.getState();
-    edit((current) => splitClipAt(current, playheadMs, crypto.randomUUID()));
+    const target = getSelected();
+    const newId = crypto.randomUUID();
+    if (target?.type === "captions") return;
+    if (target?.type === "audio") {
+      const { id } = target.item;
+      edit((current) => splitAudioAt(current, id, playheadMs, newId), { track: "audio" });
+    } else {
+      edit((current) => splitClipAt(current, playheadMs, newId));
+    }
   }
 
   function deleteSelected() {
-    const { edit, selection: current } = store.getState();
-    if (current?.type === "clip") edit((value) => deleteClip(value, current.id));
+    const target = getSelected();
+    if (!target) return;
+    const remove = target.type === "video" ? deleteClip : deleteItem;
+    store.getState().edit((current) => remove(current, target.item.id), { track: target.type });
   }
 
   function step(frames: number) {
@@ -131,6 +181,7 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
     g: toggleGuides,
     n: () => store.getState().toggleSnapping(),
     s: split,
+    c: addCaptionAtPlayhead,
     delete: deleteSelected,
     backspace: deleteSelected,
     " ": () => store.getState().setPlaying(!store.getState().playing),
@@ -160,12 +211,25 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
         />
       );
     }
-    if (selectedClip && clipAsset) {
+    if (selected?.type === "captions") {
       return (
-        <ClipInspector
-          key={selectedClip.id}
-          clip={selectedClip}
-          asset={clipAsset}
+        <CaptionInspector
+          key={selected.item.id}
+          caption={selected.item}
+          frameRate={frameRate}
+          isNew={selected.item.id === newCaptionId}
+          onTextFocus={() => setNewCaptionId(null)}
+        />
+      );
+    }
+    const source = media.assets.find((asset) => asset.id === selected?.item.assetId);
+    if (selected && source) {
+      const ItemInspector = selected.type === "audio" ? AudioInspector : ClipInspector;
+      return (
+        <ItemInspector
+          key={selected.item.id}
+          clip={selected.item}
+          asset={source}
           frameRate={frameRate}
         />
       );
@@ -204,7 +268,9 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
           media={media}
           selectedId={selectedAsset?.id ?? null}
           onSelect={selectAsset}
-          onAdd={(id) => insertAsset(id, getVideoTrack(timeline).clips.length)}
+          onAdd={addToEnd}
+          frameRate={frameRate}
+          onAddCaption={addCaptionAtPlayhead}
         />
         {selectedAsset ? (
           <AssetPreview
@@ -231,6 +297,7 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
         onSplit={split}
         onDelete={deleteSelected}
         onInsertAsset={insertAsset}
+        onInsertAudio={insertAudio}
       />
     </div>
   );

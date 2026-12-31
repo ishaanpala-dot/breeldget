@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deleteClip, findClip, updateClip, updateVideoTrack } from "@/features/timeline/operations";
+import { deleteClip, findClip, updateClip, updateTrack } from "@/features/timeline/operations";
 import { createEditorStore } from "@/stores/editorStore";
 import { makeSource, makeTimeline } from "../helpers/timeline";
 
@@ -51,11 +51,13 @@ describe("editor store", () => {
 
   it("refuses edits on a locked track but can unlock it", () => {
     const { ids, get } = setUp();
-    get().edit((timeline) => updateVideoTrack(timeline, { locked: true }));
+    get().edit((timeline) => updateTrack(timeline, "video", { locked: true }));
     const locked = get().timeline;
     get().edit((timeline) => deleteClip(timeline, ids[0]));
     expect(get().timeline).toBe(locked);
-    get().edit((timeline) => updateVideoTrack(timeline, { locked: false }), { evenIfLocked: true });
+    get().edit((timeline) => updateTrack(timeline, "video", { locked: false }), {
+      evenIfLocked: true,
+    });
     get().edit((timeline) => deleteClip(timeline, ids[0]));
     expect(get().timeline.durationMs).toBe(4000);
   });
@@ -65,7 +67,9 @@ describe("editor store", () => {
     get().seek(8000);
     get().setPlaying(true);
     expect(get()).toMatchObject({ playing: true, playheadMs: 0 });
-    get().edit((timeline) => updateVideoTrack(timeline, { muted: true }), { keepPlaying: true });
+    get().edit((timeline) => updateTrack(timeline, "video", { muted: true }), {
+      keepPlaying: true,
+    });
     expect(get().playing).toBe(true);
     get().select({ type: "asset", id: "x" });
     expect(get().playing).toBe(false);

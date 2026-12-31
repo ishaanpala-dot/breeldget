@@ -15,7 +15,7 @@ const CAN_PLAY = 3;
  * follows what is really on screen, so the two can't drift apart. The next clip waits
  * underneath, already loaded and at its first frame, which keeps cuts quick.
  */
-export function PreviewPlayer({ assets }: { assets: AssetView[] }) {
+export function VideoPlayer({ assets }: { assets: AssetView[] }) {
   const store = useEditorStore();
   const timeline = useEditor((state) => state.timeline);
   const playing = useEditor((state) => state.playing);
@@ -69,13 +69,15 @@ export function PreviewPlayer({ assets }: { assets: AssetView[] }) {
       previous = now;
       const { timeline: current, playheadMs, followPlayback, setPlaying } = store.getState();
       const clip = findClipAt(current, playheadMs);
-      if (!clip || playheadMs >= current.durationMs) return setPlaying(false);
+      if (playheadMs >= current.durationMs) return setPlaying(false);
 
-      const { startMs, endMs } = getTimelineRange(clip);
-      const video = videos.current.get(clip.id);
+      const { startMs, endMs } = clip
+        ? getTimelineRange(clip)
+        : { startMs: 0, endMs: current.durationMs };
+      const video = clip && videos.current.get(clip.id);
       let next = playheadMs;
       if (!video) {
-        next += elapsed; // A still image: time simply passes.
+        next += elapsed; // A still image, or music on its own: time simply passes.
       } else if (video.ended) {
         next = endMs;
       } else if (!video.error) {

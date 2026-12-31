@@ -48,7 +48,7 @@ export const captionSchema = z
     id: idSchema,
     startMs: msSchema,
     endMs: msSchema,
-    text: z.string().min(1),
+    text: z.string().trim().min(1).max(500),
     style: captionStyleSchema,
     /** Half-open character ranges within `text`. */
     emphasisRanges: z
@@ -123,7 +123,8 @@ export const timelineSchema = z
       if (findOverlap(ranges)) {
         context.addIssue({ code: "custom", path, message: "Items on one track can't overlap" });
       }
-      if (ranges.some((range) => range.endMs > timeline.durationMs)) {
+      // The video sets the length. Music and captions may run longer and are cut off there.
+      if (track.type === "video" && ranges.some(({ endMs }) => endMs > timeline.durationMs)) {
         context.addIssue({
           code: "custom",
           path,

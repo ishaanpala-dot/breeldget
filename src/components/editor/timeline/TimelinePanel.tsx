@@ -1,15 +1,17 @@
 "use client";
 
-import { Lock, LockOpen, Magnet, Scissors, Trash2, Volume2, VolumeX } from "lucide-react";
+import { Magnet, Scissors, Trash2 } from "lucide-react";
 import { type DragEvent, type PointerEvent, useRef, useState } from "react";
 import { Button } from "@/components/shared/Button";
 import type { AssetView } from "@/features/media/schema";
 import { formatSeconds } from "@/features/timeline/format";
 import {
+  findItem,
+  getContentEnd,
   getDropIndex,
+  getTrack,
   getVideoTrack,
   snap,
-  updateVideoTrack,
 } from "@/features/timeline/operations";
 import { getTimelineRange } from "@/features/timeline/schema";
 import { assetFileUrl } from "@/lib/api/assetsClient";
@@ -23,13 +25,12 @@ import {
   toMs,
   toPixels,
 } from "./layout";
+import { PlacedLane } from "./PlacedLane";
 import { Playhead } from "./Playhead";
 import { Ruler } from "./Ruler";
+import { headerClass, TrackHeader } from "./TrackHeader";
+import { TrimHandles } from "./TrimHandles";
 import { useClipGesture } from "./useClipGesture";
-
-const headerClass =
-  "border-line bg-panel text-ink-soft sticky left-0 z-20 flex shrink-0 items-center border-r px-3";
-const iconButton = "grid size-6 place-items-center rounded hover:bg-hover hover:text-ink";
 
 export function TimelinePanel({
   assets,
@@ -37,19 +38,21 @@ export function TimelinePanel({
   onSplit,
   onDelete,
   onInsertAsset,
+  onInsertAudio,
 }: {
   assets: AssetView[];
   frameRate: number;
   onSplit: () => void;
   onDelete: () => void;
   onInsertAsset: (assetId: string, index: number) => void;
+  onInsertAudio: (assetId: string, timeMs: number) => void;
 }) {
   const store = useEditorStore();
   const saved = useEditor((state) => state.timeline);
   const zoom = useEditor((state) => state.zoom);
   const snapping = useEditor((state) => state.snapping);
   const selection = useEditor((state) => state.selection);
-  const { edit, seek, select, setZoom, toggleSnapping } = store.getState();
+  const { seek, select, setZoom, toggleSnapping } = store.getState();
   const gesture = useClipGesture(saved, assets);
   const scroller = useRef<HTMLDivElement>(null);
   const lane = useRef<HTMLDivElement>(null);
@@ -57,10 +60,14 @@ export function TimelinePanel({
 
   const { timeline } = gesture;
   const video = getVideoTrack(timeline);
-  const { clips, muted, locked } = video;
+  const { clips, locked } = video;
   const empty = clips.length === 0;
-  const width = toPixels(timeline.durationMs, zoom) + TAIL_WIDTH;
+  const width = toPixels(getContentEnd(timeline), zoom) + TAIL_WIDTH;
   const selectedClip = selection?.type === "clip" ? selection.id : null;
+  const selectedTrack = selectedClip ? findItem(saved, selectedClip)?.type : undefined;
+  const selectedLocked = selectedTrack ? getTrack(saved, selectedTrack).locked : false;
+  const canSplit =
+    selectedTrack === "audio" ? !selectedLocked : !empty && !locked && selectedTrack !== "captions";
 
   const getTime = (clientX: number) =>
     toMs(clientX - (lane.current?.getBoundingClientRect().left ?? 0), zoom);
@@ -71,6 +78,12 @@ export function TimelinePanel({
     const edges = clips.map((clip) => getTimelineRange(clip).endMs);
     const targets = [0, ...edges, Math.round(timeMs / step) * step];
     seek(snapping ? snap(timeMs, targets, toMs(SNAP_PIXELS, zoom)) : timeMs);
+  }
+
+  function pressBackground(event: PointerEvent) {
+    if (event.button !== 0) return;
+    select(null);
+    seekTo(event);
   }
 
   const scrub = {
@@ -115,7 +128,7 @@ export function TimelinePanel({
       <div className="border-line flex min-h-10 flex-wrap items-center gap-1 border-b px-2 py-1">
         <Button
           variant="ghost"
-          disabled={empty || locked}
+          disabled={!canSplit}
           title="Split at playhead (S)"
           onClick={onSplit}
         >
@@ -124,8 +137,8 @@ export function TimelinePanel({
         </Button>
         <Button
           variant="ghost"
-          disabled={!selectedClip || locked}
-          title="Delete clip (Delete)"
+          disabled={!selectedTrack || selectedLocked}
+          title="Delete what is selected (Delete)"
           onClick={onDelete}
         >
           <Trash2 size={15} aria-hidden />
@@ -155,7 +168,7 @@ export function TimelinePanel({
               className="accent-accent w-28"
             />
           </label>
-          <Button variant="ghost" disabled={empty} onClick={zoomToFit}>
+          <Button variant="ghost" disabled={timeline.durationMs === 0} onClick={zoomToFit}>
             Fit
           </Button>
         </div>
@@ -167,7 +180,7 @@ export function TimelinePanel({
         role="group"
         aria-label="Timeline tracks"
         tabIndex={-1}
-        className="overflow-x-auto"
+        className="overflow-x-auto outline-none"
       >
         <div className="relative min-w-full" style={{ width: HEADER_WIDTH + width }}>
           <div className="border-line flex h-6 border-b">
@@ -183,53 +196,19 @@ export function TimelinePanel({
           </div>
 
           <div className="border-line flex h-16 border-b">
-            <div className={`${headerClass} justify-between`} style={{ width: HEADER_WIDTH }}>
-              Video
-              <span className="-mr-1.5 flex">
-                <button
-                  type="button"
-                  className={iconButton}
-                  aria-pressed={muted}
-                  aria-label="Mute video track"
-                  title={muted ? "Unmute" : "Mute"}
-                  onClick={() =>
-                    edit((current) => updateVideoTrack(current, { muted: !muted }), {
-                      evenIfLocked: true,
-                      keepPlaying: true,
-                    })
-                  }
-                >
-                  {muted ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}
-                </button>
-                <button
-                  type="button"
-                  className={iconButton}
-                  aria-pressed={locked}
-                  aria-label="Lock video track"
-                  title={locked ? "Unlock" : "Lock"}
-                  onClick={() =>
-                    edit((current) => updateVideoTrack(current, { locked: !locked }), {
-                      evenIfLocked: true,
-                    })
-                  }
-                >
-                  {locked ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
-                </button>
-              </span>
-            </div>
+            <TrackHeader type="video" />
             <div
               ref={lane}
               data-testid="video-lane"
               className="bg-canvas relative flex-1"
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                select(null);
-                seekTo(event);
-              }}
+              onPointerDown={pressBackground}
               {...drop}
             >
               {empty && assetDropIndex === null && (
-                <p className="text-ink-soft pointer-events-none sticky left-28 inline-block px-3 leading-[4rem]">
+                <p
+                  className="text-ink-soft pointer-events-none sticky inline-block px-3 leading-[4rem]"
+                  style={{ left: HEADER_WIDTH }}
+                >
                   Drag footage here, or use its + button.
                 </p>
               )}
@@ -268,17 +247,9 @@ export function TimelinePanel({
                         {name}
                       </span>
                     </button>
-                    {selected &&
-                      !locked &&
-                      (["start", "end"] as const).map((edge) => (
-                        <div
-                          key={edge}
-                          data-testid={`trim-${edge}`}
-                          aria-hidden
-                          className={`bg-accent absolute inset-y-0 z-10 w-2 cursor-ew-resize touch-none ${edge === "start" ? "left-0 rounded-l" : "right-0 rounded-r"}`}
-                          {...gesture.handlers(clip.id, edge)}
-                        />
-                      ))}
+                    {selected && !locked && (
+                      <TrimHandles id={clip.id} handlers={gesture.handlers} />
+                    )}
                   </div>
                 );
               })}
@@ -292,16 +263,20 @@ export function TimelinePanel({
             </div>
           </div>
 
-          {["Captions", "Audio"].map((name) => (
-            <div key={name} className="border-line flex h-9 border-b last:border-b-0">
-              <div className={headerClass} style={{ width: HEADER_WIDTH }}>
-                {name}
-              </div>
-              <div className="bg-canvas text-ink-faint flex-1 px-3 leading-9">
-                <span className="sticky left-28">Coming soon</span>
-              </div>
-            </div>
-          ))}
+          <PlacedLane
+            type="captions"
+            assets={assets}
+            hint={empty ? "" : "Press C to add a caption at the playhead."}
+            onBackgroundPress={pressBackground}
+            onInsertAudio={onInsertAudio}
+          />
+          <PlacedLane
+            type="audio"
+            assets={assets}
+            hint="Drag music here, or use its + button."
+            onBackgroundPress={pressBackground}
+            onInsertAudio={onInsertAudio}
+          />
 
           <div
             className="pointer-events-none absolute inset-y-0 right-0"

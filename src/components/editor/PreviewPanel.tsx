@@ -1,14 +1,18 @@
 "use client";
 
+import { SAFE_AREA } from "@/features/captions/styles";
 import { describeCanvas } from "@/features/projects/format";
 import type { AssetView } from "@/features/media/schema";
 import type { ProjectSettings } from "@/features/projects/schema";
 import { useEditor } from "@/stores/editorStore";
-import { PreviewPlayer } from "./PreviewPlayer";
+import { AudioPlayer } from "./preview/AudioPlayer";
+import { CaptionLayer } from "./preview/CaptionLayer";
+import { VideoPlayer } from "./preview/VideoPlayer";
 import { Transport } from "./Transport";
 
-/** Rough share of the frame that Reels-style apps cover with their own buttons and text. */
-const SAFE_AREA_INSET = "14% 12% 20% 6%";
+const SAFE_AREA_INSET = [SAFE_AREA.top, SAFE_AREA.right, SAFE_AREA.bottom, SAFE_AREA.left]
+  .map((share) => `${share * 100}%`)
+  .join(" ");
 
 export function PreviewPanel({
   settings,
@@ -32,13 +36,18 @@ export function PreviewPanel({
           // The largest frame of this shape that fits the space available.
           style={{
             aspectRatio: `${width} / ${height}`,
+            containerType: "size",
             width: `min(100cqw, 100cqh * ${width / height})`,
           }}
         >
           {empty ? (
             <p className="text-ink-faint px-3 text-center">Nothing to preview yet</p>
           ) : (
-            <PreviewPlayer assets={assets} />
+            <>
+              <VideoPlayer assets={assets} />
+              <AudioPlayer assets={assets} />
+              <CaptionLayer />
+            </>
           )}
           {showGuides && (
             <div

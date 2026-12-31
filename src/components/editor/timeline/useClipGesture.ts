@@ -1,6 +1,5 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useEffect, useState } from "react";
 import type { AssetView } from "@/features/media/schema";
 import {
   findClip,
@@ -13,35 +12,31 @@ import {
 import { getTimelineRange, type Timeline, type TimelineClip } from "@/features/timeline/schema";
 import { useEditorStore } from "@/stores/editorStore";
 import { getRulerStepMs, SNAP_PIXELS, toMs } from "./layout";
+import { type Drag, useDragGesture } from "./useDragGesture";
 
-type Part = "body" | "start" | "end";
-type Gesture = { clipId: string; part: Part; fromX: number; deltaX: number; moved: boolean };
-
-/** Smaller movements are treated as a click. */
-const DRAG_THRESHOLD = 4;
-
-/**
- * Dragging a clip or one of its ends. The edit itself changes only on release, so a drag is
- * one undo step and Escape abandons it. Until then `preview` says what to draw.
- */
+/** Dragging video clips to reorder them, or their ends to trim them. */
 export function useClipGesture(timeline: Timeline, assets: AssetView[]) {
   const store = useEditorStore();
-  const [gesture, setGesture] = useState<Gesture | null>(null);
+  const { active, handlers } = useDragGesture({
+    onPress(id) {
+      store.getState().select({ type: "clip", id });
+      return !getVideoTrack(timeline).locked;
+    },
+    onDrop(drag) {
+      const { edit } = store.getState();
+      if (drag.part === "body") {
+        const index = getMoveIndex(drag);
+        edit((current) => moveClip(current, drag.id, index));
+      } else {
+        const trimmed = getTrimmed(drag);
+        edit(() => trimmed);
+      }
+    },
+  });
 
-  useEffect(() => {
-    if (!gesture) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setGesture(null);
-    };
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [gesture]);
-
-  function getTrimmed({ clipId, part, deltaX }: Gesture): Timeline {
+  function getTrimmed({ id, part, deltaX }: Drag): Timeline {
     const { zoom, snapping, playheadMs } = store.getState();
-    const clip = findClip(timeline, clipId);
+    const clip = findClip(timeline, id);
     const asset = assets.find((item) => item.id === clip?.assetId);
     if (!clip || !asset || part === "body") return timeline;
     const { startMs, endMs } = getTimelineRange(clip);
@@ -54,57 +49,24 @@ export function useClipGesture(timeline: Timeline, assets: AssetView[]) {
     const from = part === "start" ? clip.sourceInMs : clip.sourceOutMs;
     const fromEdge = part === "start" ? startMs : endMs;
     const sourceMs = from + (edgeMs - fromEdge) * clip.playbackRate;
-    return trimClip(timeline, clipId, part, sourceMs, asset);
+    return trimClip(timeline, id, part, sourceMs, asset);
   }
 
-  function getMoveIndex({ clipId, deltaX }: Gesture): number {
-    const clip = findClip(timeline, clipId);
+  function getMoveIndex({ id, deltaX }: Drag): number {
+    const clip = findClip(timeline, id);
     if (!clip) return 0;
     const { startMs, endMs } = getTimelineRange(clip);
     const middleMs = (startMs + endMs) / 2 + toMs(deltaX, store.getState().zoom);
-    return getDropIndex(timeline, middleMs, clipId);
+    return getDropIndex(timeline, middleMs, id);
   }
 
-  function onPointerDown(event: ReactPointerEvent<HTMLElement>, clipId: string, part: Part) {
-    if (event.button !== 0) return;
-    event.stopPropagation();
-    store.getState().select({ type: "clip", id: clipId });
-    if (getVideoTrack(timeline).locked) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setGesture({ clipId, part, fromX: event.clientX, deltaX: 0, moved: false });
-  }
-
-  function onPointerMove(event: ReactPointerEvent<HTMLElement>) {
-    const { clientX } = event;
-    setGesture((current) => {
-      if (!current) return null;
-      const deltaX = clientX - current.fromX;
-      return { ...current, deltaX, moved: current.moved || Math.abs(deltaX) >= DRAG_THRESHOLD };
-    });
-  }
-
-  function onPointerUp() {
-    if (gesture?.moved) {
-      const { edit } = store.getState();
-      if (gesture.part === "body") {
-        const index = getMoveIndex(gesture);
-        edit((current) => moveClip(current, gesture.clipId, index));
-      } else {
-        const trimmed = getTrimmed(gesture);
-        edit(() => trimmed);
-      }
-    }
-    setGesture(null);
-  }
-
-  const active = gesture?.moved ? gesture : null;
   // Trimming the end moves later clips along at once. Trimming the start keeps them still,
   // so the edge stays under the pointer, and closes the gap on release.
   const shown = active?.part === "end" ? getTrimmed(active) : timeline;
 
   function getPlacement(clip: TimelineClip): { startMs: number; endMs: number; shiftX: number } {
     const range = getTimelineRange(clip);
-    if (active?.clipId !== clip.id) return { ...range, shiftX: 0 };
+    if (active?.id !== clip.id) return { ...range, shiftX: 0 };
     if (active.part === "body") return { ...range, shiftX: active.deltaX };
     if (active.part === "end") return { ...range, shiftX: 0 };
     const trimmed = findClip(getTrimmed(active), clip.id) ?? clip;
@@ -115,14 +77,9 @@ export function useClipGesture(timeline: Timeline, assets: AssetView[]) {
   return {
     timeline: shown,
     getPlacement,
-    draggingId: active?.part === "body" ? active.clipId : null,
+    draggingId: active?.part === "body" ? active.id : null,
     /** Where the dragged clip would land, among the clips that aren't being dragged. */
     dropIndex: active?.part === "body" ? getMoveIndex(active) : null,
-    handlers: (clipId: string, part: Part) => ({
-      onPointerDown: (event: ReactPointerEvent<HTMLElement>) => onPointerDown(event, clipId, part),
-      onPointerMove,
-      onPointerUp,
-      onPointerCancel: () => setGesture(null),
-    }),
+    handlers,
   };
 }

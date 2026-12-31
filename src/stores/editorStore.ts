@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
-import { countUses, findClip, getVideoTrack } from "@/features/timeline/operations";
+import { countUses, type EditableTrack, findItem, getTrack } from "@/features/timeline/operations";
 import type { Timeline } from "@/features/timeline/schema";
 
 const HISTORY_LIMIT = 200;
@@ -26,6 +26,8 @@ export type EditorState = {
   edit: (
     change: (timeline: Timeline) => Timeline,
     options?: {
+      /** The track being changed, which must not be locked. Video unless stated. */
+      track?: EditableTrack;
       mergeKey?: string;
       evenIfLocked?: boolean;
       /** For changes, such as volume, that don't move anything in time. */
@@ -53,7 +55,7 @@ export function createEditorStore(timeline: Timeline) {
     /** What always follows from showing a different timeline. */
     function show(next: Timeline): Partial<EditorState> {
       const { selection, playheadMs, jumps } = get();
-      const gone = selection?.type === "clip" && !findClip(next, selection.id);
+      const gone = selection?.type === "clip" && !findItem(next, selection.id);
       return {
         timeline: next,
         playing: false,
@@ -75,9 +77,12 @@ export function createEditorStore(timeline: Timeline) {
       zoom: ZOOM.initial,
       snapping: true,
 
-      edit(change, { mergeKey = null, evenIfLocked = false, keepPlaying = false } = {}) {
+      edit(
+        change,
+        { track = "video", mergeKey = null, evenIfLocked = false, keepPlaying = false } = {},
+      ) {
         const state = get();
-        if (getVideoTrack(state.timeline).locked && !evenIfLocked) return;
+        if (getTrack(state.timeline, track).locked && !evenIfLocked) return;
         const next = change(state.timeline);
         if (next === state.timeline) return;
         const merges = mergeKey !== null && mergeKey === state.mergeKey;

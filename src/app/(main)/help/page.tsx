@@ -7,7 +7,8 @@ const SHORTCUTS = [
   ["← →", "Step one frame back or forward"],
   ["Home, End", "Go to the start or end"],
   ["S", "Split the clip at the playhead"],
-  ["Delete", "Delete the selected clip"],
+  ["C", "Add a caption at the playhead"],
+  ["Delete", "Delete the selected clip or caption"],
   ["Ctrl+Z", "Undo"],
   ["Ctrl+Shift+Z", "Redo"],
   ["N", "Turn snapping on or off"],
@@ -39,8 +40,9 @@ export default function HelpPage() {
       <p className="text-ink-soft mt-2 max-w-prose">
         You can create, rename, archive and delete projects, and choose each one’s platform, canvas
         and frame rate. Changes save on their own. You can import video, images, audio and reference
-        videos, and play them. You can arrange, trim and split footage on the timeline. Captions,
-        music, AI and export are coming soon.
+        videos, and play them. You can arrange, trim and split footage on the timeline. You can add
+        music with fades, and captions you type. Captions made from speech, AI edits and export are
+        coming soon.
       </p>
     </>
   );

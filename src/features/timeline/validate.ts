@@ -12,6 +12,11 @@ export function findTimelineProblem(
   timeline: Timeline,
   assets: Pick<Asset, "id" | "kind" | "durationMs" | "originalName">[],
 ): string | null {
+  for (const type of ["video", "captions", "audio"]) {
+    if (timeline.tracks.filter((track) => track.type === type).length !== 1) {
+      return `An edit needs exactly one ${type} track.`;
+    }
+  }
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   for (const track of timeline.tracks) {
     if (track.type !== "video" && track.type !== "audio") continue;

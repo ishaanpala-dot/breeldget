@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/shared/Button";
 import { controlClass, Field } from "@/components/shared/Field";
 import type { AssetView } from "@/features/media/schema";
@@ -15,50 +14,8 @@ import {
 } from "@/features/timeline/operations";
 import { getTimelineRange, type TimelineClip } from "@/features/timeline/schema";
 import { useEditor } from "@/stores/editorStore";
-
-/** A time in seconds that applies on Enter or when leaving the field. */
-function SecondsField({
-  label,
-  valueMs,
-  disabled,
-  onCommit,
-}: {
-  label: string;
-  valueMs: number;
-  disabled: boolean;
-  onCommit: (ms: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = String(Number((valueMs / 1000).toFixed(3)));
-
-  function commit() {
-    const seconds = Number(draft);
-    if (draft !== null && draft.trim() !== "" && Number.isFinite(seconds) && draft !== shown) {
-      onCommit(Math.round(seconds * 1000));
-    }
-    setDraft(null);
-  }
-
-  return (
-    <Field label={label}>
-      {(props) => (
-        <input
-          {...props}
-          inputMode="decimal"
-          disabled={disabled}
-          className={`${controlClass} disabled:opacity-50`}
-          value={draft ?? shown}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") commit();
-            if (event.key === "Escape") setDraft(null);
-          }}
-        />
-      )}
-    </Field>
-  );
-}
+import { SecondsField } from "./SecondsField";
+import { VolumeField } from "./VolumeField";
 
 export function ClipInspector({
   clip,
@@ -162,27 +119,16 @@ export function ClipInspector({
       </Field>
 
       {isVideo && asset.audioPresent && (
-        <Field label={`Volume: ${Math.round(clip.volume * 100)}%`}>
-          {(props) => (
-            <input
-              {...props}
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              disabled={locked}
-              className="accent-accent w-full"
-              value={Math.round(clip.volume * 100)}
-              onChange={(event) => {
-                const volume = Number(event.target.value) / 100;
-                edit((timeline) => updateClip(timeline, clip.id, { volume }), {
-                  mergeKey: `volume ${clip.id}`,
-                  keepPlaying: true,
-                });
-              }}
-            />
-          )}
-        </Field>
+        <VolumeField
+          volume={clip.volume}
+          disabled={locked}
+          onChange={(volume) =>
+            edit((timeline) => updateClip(timeline, clip.id, { volume }), {
+              mergeKey: `volume ${clip.id}`,
+              keepPlaying: true,
+            })
+          }
+        />
       )}
 
       <Button disabled={locked} onClick={() => edit((timeline) => deleteClip(timeline, clip.id))}>

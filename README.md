@@ -4,7 +4,7 @@ A free, local-first video editor for Instagram Reels and other short vertical vi
 
 The goal: add your raw footage, describe the video you want, get an AI-made first cut on a real timeline, refine it, and export. Everything happens in one app on your own computer, using free and open-source tools.
 
-**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, then arrange, trim, split and play your footage on a timeline. Captions, music, AI and export are not built yet.
+**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, then arrange, trim, split and play your footage on a timeline. You can add music with fades, and captions you type and style. Captions made from speech, AI edits and export are not built yet.
 
 ## Run it
 
@@ -62,6 +62,8 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change where d
 ## Editing
 
 Add footage to the timeline with its + button, or drag it there. Clips always sit end to end: trimming or deleting one closes the gap, and dragging one changes the order. Every change can be undone, and edits save on their own. Shortcuts are listed on the Help page.
+
+Captions can go anywhere on the edit, and each one moves with the clip it starts on. Music stays where you put it and stops when the video ends, fading out by then if you gave it a fade.
 
 ## Privacy
 

@@ -6,7 +6,7 @@ import { Button } from "@/components/shared/Button";
 import { formatDuration, KIND_LABELS } from "@/features/media/format";
 import type { Asset, AssetRole, AssetView } from "@/features/media/schema";
 import { assetFileUrl } from "@/lib/api/assetsClient";
-import { ASSET_DRAG_TYPE } from "./timeline/layout";
+import { ASSET_DRAG_TYPE, AUDIO_DRAG_TYPE } from "./timeline/layout";
 import type { Upload, useAssets } from "./useAssets";
 
 function Progress({ label, value }: { label: string; value: number | null }) {
@@ -76,7 +76,7 @@ function AssetRow({
   onAdd: () => void;
 }) {
   const busy = asset.status === "pending" || asset.status === "processing";
-  const canAdd = asset.status === "ready" && (asset.kind === "video" || asset.kind === "image");
+  const canAdd = asset.status === "ready" && asset.kind !== "reference-video";
   return (
     <li className="relative">
       <button
@@ -85,7 +85,8 @@ function AssetRow({
         onClick={onSelect}
         draggable={canAdd}
         onDragStart={(event) => {
-          event.dataTransfer.setData(ASSET_DRAG_TYPE, asset.id);
+          const type = asset.kind === "audio" ? AUDIO_DRAG_TYPE : ASSET_DRAG_TYPE;
+          event.dataTransfer.setData(type, asset.id);
           event.dataTransfer.effectAllowed = "copy";
         }}
         className={`${canAdd ? "pr-10" : ""} flex w-full items-center gap-3 rounded p-1.5 text-left ${selected ? "bg-hover" : "hover:bg-raised"}`}
@@ -129,7 +130,7 @@ function AssetRow({
           type="button"
           onClick={onAdd}
           aria-label={`Add ${asset.originalName} to timeline`}
-          title="Add to end of timeline"
+          title="Add to the end of its track"
           className="text-ink-soft hover:bg-line-strong hover:text-ink absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
         >
           <Plus size={16} aria-hidden />

@@ -87,6 +87,15 @@ describe("timeline", () => {
     expect(isValid([clip, { ...clip, timelineStartMs: 2000 }])).toBe(false);
   });
 
+  it("lets music and captions run past the end of the video", () => {
+    const timeline = makeTimeline([makeClip()], 1000);
+    const track = { ...timeline.tracks[0]!, id: randomUUID() };
+    const clips = [makeClip({ sourceOutMs: 9000 })];
+    const audio = { ...track, type: "audio" as const, name: "Audio", clips };
+    const tracks = [...timeline.tracks, audio];
+    expect(timelineSchema.safeParse({ ...timeline, tracks }).success).toBe(true);
+  });
+
   it("rejects a caption placed on a video track", () => {
     const timeline = makeTimeline([makeCaption() as unknown as TimelineClip]);
     expect(timelineSchema.safeParse(timeline).success).toBe(false);
@@ -100,6 +109,10 @@ describe("captions", () => {
     expect(withEmphasis(0, 5)).toBe(true);
     expect(withEmphasis(0, 99)).toBe(false);
     expect(withEmphasis(5, 5)).toBe(false);
+  });
+
+  it.each(["", "   ", "x".repeat(501)])("rejects the text %j", (text) => {
+    expect(captionSchema.safeParse(makeCaption({ text })).success).toBe(false);
   });
 
   it("rejects a caption that ends before it starts", () => {

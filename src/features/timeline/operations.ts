@@ -9,18 +9,22 @@ import {
 } from "./schema";
 
 /**
- * Every change to an edit goes through these functions. They never modify their input, and
- * return the same object when nothing changes.
+ * Every change to an edit goes through these functions and those in `placed.ts`. They never
+ * modify their input, and return the same object when nothing changes.
  *
  * The video track is "magnetic": clips always sit end to end from zero, so trimming or
- * deleting closes the gap and clips can't overlap.
+ * deleting closes the gap and clips can't overlap. A caption belongs to the clip it starts
+ * on and moves with it. Music stays where it was put.
  */
 
 export const MIN_CLIP_MS = 100;
 export const DEFAULT_IMAGE_MS = 3_000;
 export const MAX_IMAGE_MS = 10 * 60_000;
 
-export type VideoTrack = Extract<Track, { type: "video" }>;
+type TrackOf<T extends Track["type"]> = Extract<Track, { type: T }>;
+export type VideoTrack = TrackOf<"video">;
+/** The tracks every edit has. */
+export type EditableTrack = "video" | "captions" | "audio";
 type ClipSource = Pick<Asset, "id" | "kind" | "durationMs">;
 
 export function createTimeline(
@@ -39,10 +43,35 @@ export function createTimeline(
   };
 }
 
-export function getVideoTrack(timeline: Timeline): VideoTrack {
-  const track = timeline.tracks.find((item) => item.type === "video");
-  if (!track) throw new Error("This timeline has no video track");
+export function getTrack<T extends EditableTrack>(timeline: Timeline, type: T): TrackOf<T> {
+  const track = timeline.tracks.find((item): item is TrackOf<T> => item.type === type);
+  if (!track) throw new Error(`This timeline has no ${type} track`);
   return track;
+}
+
+export const getVideoTrack = (timeline: Timeline): VideoTrack => getTrack(timeline, "video");
+
+const getEnd = (items: (TimelineClip | Caption | Overlay)[]) =>
+  Math.max(0, ...items.map((item) => getTimelineRange(item).endMs));
+
+/** Where the last item on any track ends, which music can push past the end of the edit. */
+export const getContentEnd = (timeline: Timeline): number =>
+  Math.max(...timeline.tracks.map((track) => getEnd(track.clips)));
+
+/** Replaces what is on some tracks, and works out the length of the edit again. */
+export function withItems(
+  timeline: Timeline,
+  items: { video?: TimelineClip[]; captions?: Caption[]; audio?: TimelineClip[] },
+): Timeline {
+  const tracks = timeline.tracks.map((track): Track => {
+    if (track.type === "video" && items.video) return { ...track, clips: items.video };
+    if (track.type === "audio" && items.audio) return { ...track, clips: items.audio };
+    if (track.type === "captions" && items.captions) return { ...track, clips: items.captions };
+    return track;
+  });
+  const next = { ...timeline, tracks };
+  // The video sets the length. Without any, the edit is as long as whatever else it holds.
+  return { ...next, durationMs: getEnd(getVideoTrack(next).clips) || getContentEnd(next) };
 }
 
 /** The furthest into its source a clip may reach. Stills have no length of their own. */
@@ -57,16 +86,65 @@ function withVideoClips(timeline: Timeline, clips: TimelineClip[]): Timeline {
     startMs = getTimelineRange(placed).endMs;
     return placed;
   });
-  const video = getVideoTrack(timeline);
-  const tracks = timeline.tracks.map((track) =>
-    track.id === video.id ? { ...video, clips: packed } : track,
-  );
-  const ends = tracks.flatMap((track) =>
-    (track.clips as (TimelineClip | Caption | Overlay)[]).map(
-      (item) => getTimelineRange(item).endMs,
-    ),
-  );
-  return { ...timeline, tracks, durationMs: Math.max(0, ...ends) };
+  const captions = getTrack(timeline, "captions").clips;
+  return withItems(timeline, {
+    video: packed,
+    captions: followClips(getVideoTrack(timeline).clips, packed, captions),
+  });
+}
+
+/**
+ * Keeps each caption on the moment of footage it starts on. If that moment is trimmed away,
+ * what is left of the caption stays, and a caption with nothing left goes with the footage.
+ */
+function followClips(
+  before: TimelineClip[],
+  after: TimelineClip[],
+  captions: Caption[],
+): Caption[] {
+  const oldIds = new Set(before.map((clip) => clip.id));
+  const moved = captions.flatMap((caption) => {
+    const host = before.find((clip) => {
+      const { startMs, endMs } = getTimelineRange(clip);
+      return startMs <= caption.startMs && caption.startMs < endMs;
+    });
+    if (!host) return [caption];
+    const sourceMs = getSourceTime(host, caption.startMs);
+    const home =
+      // Splitting gives the second half of a clip a new ID.
+      after.find(
+        (clip) =>
+          clip.assetId === host.assetId &&
+          !oldIds.has(clip.id) &&
+          clip.sourceInMs <= sourceMs &&
+          sourceMs < clip.sourceOutMs &&
+          !after.some((item) => item.id === host.id && sourceMs < item.sourceOutMs),
+      ) ?? after.find((clip) => clip.id === host.id);
+    if (!home || sourceMs >= home.sourceOutMs) return [];
+    const lostMs = Math.max(0, Math.round((home.sourceInMs - sourceMs) / home.playbackRate));
+    const startMs =
+      home.timelineStartMs +
+      Math.max(0, Math.round((sourceMs - home.sourceInMs) / home.playbackRate));
+    const endMs = startMs + caption.endMs - caption.startMs - lostMs;
+    if (lostMs > 0 && endMs - startMs < MIN_CLIP_MS) return [];
+    return [startMs === caption.startMs && lostMs === 0 ? caption : { ...caption, startMs, endMs }];
+  });
+
+  // A caption can run on over the next clip, so moving clips can bring two together. The
+  // later one wins, but both always keep a moment on screen.
+  moved.sort((a, b) => a.startMs - b.startMs);
+  for (let i = 1; i < moved.length; i++) {
+    const previous = moved[i - 1]!;
+    const current = moved[i]!;
+    if (current.startMs >= previous.endMs) continue;
+    const startMs = Math.max(
+      current.startMs,
+      Math.min(previous.endMs, previous.startMs + MIN_CLIP_MS),
+    );
+    moved[i - 1] = { ...previous, endMs: startMs };
+    moved[i] = { ...current, startMs, endMs: Math.max(current.endMs, startMs + MIN_CLIP_MS) };
+  }
+  return moved;
 }
 
 function replaceClip(timeline: Timeline, clip: TimelineClip): Timeline {
@@ -118,7 +196,8 @@ export function moveClip(timeline: Timeline, clipId: string, toIndex: number): T
   return withVideoClips(timeline, clips.toSpliced(from, 1).toSpliced(to, 0, clips[from]!));
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+export const clamp = (value: number, low: number, high: number) =>
+  Math.min(Math.max(value, low), high);
 
 /** Moves one end of a clip to a point in its source, as far as the source and minimum allow. */
 export function trimClip(
@@ -150,22 +229,36 @@ export function trimClip(
   return replaceClip(timeline, { ...clip, sourceInMs, sourceOutMs });
 }
 
-/** Cuts the clip under a point in time into two that play exactly as before. */
-export function splitClipAt(timeline: Timeline, timeMs: number, newId: string): Timeline {
-  const { clips } = getVideoTrack(timeline);
-  const index = clips.findIndex((clip) => {
-    const { startMs, endMs } = getTimelineRange(clip);
-    return timeMs - startMs >= MIN_CLIP_MS && endMs - timeMs >= MIN_CLIP_MS;
-  });
-  const clip = clips[index];
-  if (!clip) return timeline;
+/** Cuts a clip in two at a timeline time, or returns null if either part would be too short. */
+export function cutClip(
+  clip: TimelineClip,
+  timeMs: number,
+  newId: string,
+): [TimelineClip, TimelineClip] | null {
+  const { startMs, endMs } = getTimelineRange(clip);
+  if (timeMs - startMs < MIN_CLIP_MS || endMs - timeMs < MIN_CLIP_MS) return null;
   const cutMs = getSourceTime(clip, timeMs);
   const { transitionIn, transitionOut, ...rest } = clip;
   const first: TimelineClip = { ...rest, sourceOutMs: cutMs };
-  const second: TimelineClip = { ...rest, id: newId, sourceInMs: cutMs };
+  const second: TimelineClip = {
+    ...rest,
+    id: newId,
+    sourceInMs: cutMs,
+    timelineStartMs: getTimelineRange(first).endMs,
+  };
   if (transitionIn) first.transitionIn = transitionIn;
   if (transitionOut) second.transitionOut = transitionOut;
-  return withVideoClips(timeline, clips.toSpliced(index, 1, first, second));
+  return [first, second];
+}
+
+/** Cuts the clip under a point in time into two that play exactly as before. */
+export function splitClipAt(timeline: Timeline, timeMs: number, newId: string): Timeline {
+  const { clips } = getVideoTrack(timeline);
+  for (const [index, clip] of clips.entries()) {
+    const parts = cutClip(clip, timeMs, newId);
+    if (parts) return withVideoClips(timeline, clips.toSpliced(index, 1, ...parts));
+  }
+  return timeline;
 }
 
 export function updateClip(
@@ -177,17 +270,28 @@ export function updateClip(
   return clip ? replaceClip(timeline, { ...clip, ...change }) : timeline;
 }
 
-export function updateVideoTrack(
+export function updateTrack(
   timeline: Timeline,
-  change: Partial<Pick<VideoTrack, "muted" | "locked">>,
+  type: EditableTrack,
+  change: { muted?: boolean; locked?: boolean },
 ): Timeline {
-  const video = getVideoTrack(timeline);
   return {
     ...timeline,
-    tracks: timeline.tracks.map((track) =>
-      track.id === video.id ? { ...video, ...change } : track,
-    ),
+    tracks: timeline.tracks.map((track) => (track.type === type ? { ...track, ...change } : track)),
   };
+}
+
+export type FoundItem =
+  { type: "video" | "audio"; item: TimelineClip } | { type: "captions"; item: Caption };
+
+/** Finds anything that can be selected, and which track it is on. */
+export function findItem(timeline: Timeline, id: string): FoundItem | null {
+  for (const type of ["video", "audio"] as const) {
+    const item = getTrack(timeline, type).clips.find((clip) => clip.id === id);
+    if (item) return { type, item };
+  }
+  const item = getTrack(timeline, "captions").clips.find((caption) => caption.id === id);
+  return item ? { type: "captions", item } : null;
 }
 
 /** The clip showing at a time. At the very end this is the last clip, so its frame stays up. */
