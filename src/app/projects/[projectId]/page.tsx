@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { EditorShell } from "@/components/editor/EditorShell";
-import { getProjectService } from "@/server/container";
+import { getEnv } from "@/lib/config/env";
+import { getAssetService, getProjectService } from "@/server/container";
 import { AppError } from "@/server/errors";
 
 type Props = { params: Promise<{ projectId: string }> };
@@ -25,5 +26,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProjectPage({ params }: Props) {
   const project = await loadProject((await params).projectId);
   if (!project) notFound();
-  return <EditorShell key={project.id} initialProject={project} />;
+  const assets = (await getAssetService()).list(project.id);
+  return (
+    <EditorShell
+      key={project.id}
+      initialProject={project}
+      initialAssets={assets}
+      maxUploadBytes={getEnv().MAX_UPLOAD_MB * 1024 ** 2}
+    />
+  );
 }

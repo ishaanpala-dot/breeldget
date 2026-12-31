@@ -15,10 +15,13 @@ import type { ProjectRepository } from "@/server/repositories/projectRepository"
 export function createProjectService({
   repository,
   storage,
+  mediaWork,
   now = () => new Date(),
 }: {
   repository: ProjectRepository;
   storage: ProjectStorage;
+  /** Conversions hold files open, which would block moving the project's folder. */
+  mediaWork?: { stop: (id: string) => Promise<void>; resume: (id: string) => void };
   now?: () => Date;
 }) {
   function get(id: string): Project {
@@ -73,12 +76,19 @@ export function createProjectService({
       return project;
     },
 
+    /** Records that something in the project changed. */
+    touch(id: string) {
+      repository.update({ ...get(id), updatedAt: now().toISOString() });
+    },
+
     /** Permanently deletes a project and its files. */
     async delete(id: string): Promise<{ filesRemoved: boolean }> {
       get(id);
+      await mediaWork?.stop(id);
       try {
         await storage.moveToTrash(id);
       } catch (error) {
+        mediaWork?.resume(id);
         throw new AppError(
           "conflict",
           "Some of this project’s files are open in another program. Close them and try again. Nothing was deleted.",
@@ -89,6 +99,7 @@ export function createProjectService({
         repository.delete(id);
       } catch (error) {
         await storage.restoreFromTrash(id);
+        mediaWork?.resume(id);
         throw error;
       }
       try {

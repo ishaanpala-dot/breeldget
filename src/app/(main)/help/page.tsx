@@ -30,8 +30,8 @@ export default function HelpPage() {
       <h2 className="mt-6 font-semibold">What works today</h2>
       <p className="text-ink-soft mt-2 max-w-prose">
         You can create, rename, archive and delete projects, and choose each one’s platform, canvas
-        and frame rate. Changes save on their own. Importing media, editing, AI and export are
-        coming soon.
+        and frame rate. Changes save on their own. You can import video, images, audio and reference
+        videos, and play them. Editing, AI and export are coming soon.
       </p>
     </>
   );

@@ -7,6 +7,8 @@ describe("parseEnv", () => {
       BREELDGET_DATA_DIR: "./data",
       MAX_UPLOAD_MB: 2048,
       MAX_MEDIA_DURATION_SECONDS: 3600,
+      FFMPEG_PATH: "ffmpeg",
+      FFPROBE_PATH: "ffprobe",
     };
     expect(parseEnv({})).toEqual(defaults);
     expect(parseEnv({ BREELDGET_DATA_DIR: "", MAX_UPLOAD_MB: "  " })).toEqual(defaults);

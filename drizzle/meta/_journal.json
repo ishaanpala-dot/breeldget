@@ -8,6 +8,13 @@
       "when": 1798673217863,
       "tag": "0000_create_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798675135153,
+      "tag": "0001_create_assets",
+      "breakpoints": true
     }
   ]
 }

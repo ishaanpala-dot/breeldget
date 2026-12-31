@@ -20,6 +20,17 @@ export const managedPathSchema = z
     "Must be a path inside the data folder",
   );
 
+export const assetMetadataSchema = z.strictObject({
+  container: z.string(),
+  audioCodec: z.string().nullable(),
+  rotation: z.number(),
+  variableFrameRate: z.boolean(),
+  hdr: z.boolean(),
+});
+
+/** Where an import goes. References only guide style; they are never editable footage. */
+export const assetRoleSchema = z.enum(["source", "reference"]);
+
 export const assetSchema = z.strictObject({
   id: idSchema,
   projectId: idSchema,
@@ -35,9 +46,15 @@ export const assetSchema = z.strictObject({
   status: z.enum(["pending", "processing", "ready", "failed"]),
   thumbnailPath: managedPathSchema.nullable(),
   proxyPath: managedPathSchema.nullable(),
-  metadata: z.record(z.string(), z.unknown()),
+  /** Why processing failed, in words fit to show. */
+  error: z.string().nullable(),
+  sizeBytes: z.number().int().positive(),
+  metadata: assetMetadataSchema,
   createdAt: timestampSchema,
 });
+
+/** What the API returns: an asset plus how far its processing has got, from 0 to 1. */
+export const assetViewSchema = assetSchema.extend({ progress: z.number().min(0).max(1) });
 
 export const transcriptSegmentSchema = z
   .strictObject({
@@ -54,5 +71,7 @@ export const transcriptSegmentSchema = z
     message: "End must be after start",
   });
 
+export type AssetRole = z.infer<typeof assetRoleSchema>;
+export type AssetView = z.infer<typeof assetViewSchema>;
 export type Asset = z.infer<typeof assetSchema>;
 export type TranscriptSegment = z.infer<typeof transcriptSegmentSchema>;

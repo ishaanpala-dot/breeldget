@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import path from "node:path";
 import { getEnv } from "@/lib/config/env";
+import { getContainer } from "@/server/container";
 
 export const metadata: Metadata = { title: "Settings" };
 // Read the settings of the running app, not of the machine that built it.
 export const dynamic = "force-dynamic";
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
   const env = getEnv();
+  const ffmpeg = await (await getContainer()).tools.getVersion();
   const rows = [
     ["Data folder", path.resolve(env.BREELDGET_DATA_DIR)],
     ["Largest file to import", `${env.MAX_UPLOAD_MB.toLocaleString("en")} MB`],
     ["Longest video to import", `${Math.round(env.MAX_MEDIA_DURATION_SECONDS / 60)} minutes`],
+    ["FFmpeg", ffmpeg ? `Found (${ffmpeg})` : "Not found. Importing media needs it."],
     ["AI editing", "Not built yet"],
     ["Outside services", "None. Breeldget sends nothing off this computer."],
   ];

@@ -131,7 +131,15 @@ describe("media and render records", () => {
       status: "ready",
       thumbnailPath: null,
       proxyPath: null,
-      metadata: {},
+      error: null,
+      sizeBytes: 1234,
+      metadata: {
+        container: "mp4",
+        audioCodec: "aac",
+        rotation: 0,
+        variableFrameRate: false,
+        hdr: false,
+      },
       createdAt: new Date().toISOString(),
     };
     expect(assetSchema.safeParse(asset).success).toBe(true);

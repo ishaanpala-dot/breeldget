@@ -1,4 +1,5 @@
-export type AppErrorCode = "invalid_input" | "not_found" | "conflict";
+export type AppErrorCode =
+  "invalid_input" | "not_found" | "conflict" | "too_large" | "unsupported" | "unavailable";
 
 /** An expected failure whose message is safe and useful to show to the user. */
 export class AppError extends Error {

@@ -3,7 +3,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AppError, type AppErrorCode } from "./errors";
 
-const STATUS: Record<AppErrorCode, number> = { invalid_input: 400, not_found: 404, conflict: 409 };
+const STATUS: Record<AppErrorCode, number> = {
+  invalid_input: 400,
+  not_found: 404,
+  conflict: 409,
+  too_large: 413,
+  unsupported: 415,
+  unavailable: 503,
+};
 
 /** Reads and validates a JSON request body. */
 export async function readJson<T extends z.ZodType>(

@@ -11,7 +11,7 @@ import {
   projectNameSchema,
 } from "@/features/projects/schema";
 import { createProject, deleteProject, updateProject } from "@/lib/api/projectsClient";
-import { useSubmit } from "./useSubmit";
+import { useSubmit } from "@/components/shared/useSubmit";
 
 type DialogProps = { onClose: () => void; onRestoreFocus: () => void };
 

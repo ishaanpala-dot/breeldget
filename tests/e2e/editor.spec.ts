@@ -20,7 +20,7 @@ test("panels, guide and preview shape respond", async ({ page }) => {
   await expect.poll(ratio).toBeCloseTo(16 / 9, 1);
 
   await page.getByRole("tab", { name: "References" }).click();
-  await expect(page.getByText("No reference videos yet")).toBeVisible();
+  await expect(page.getByText(/No reference videos yet/)).toBeVisible();
 
   await page.keyboard.press("]");
   await expect(inspector(page)).toBeHidden();
@@ -53,9 +53,9 @@ test("a narrow window stays usable", async ({ page }) => {
   await expect(page.getByLabel("Canvas")).toBeVisible();
   await page.getByRole("tab", { name: "Media" }).click();
   await expect(inspector(page)).toBeHidden();
-  await expect(page.getByText("No footage yet")).toBeVisible();
+  await expect(page.getByText(/No footage yet/)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("No footage yet")).toBeHidden();
+  await expect(page.getByText(/No footage yet/)).toBeHidden();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

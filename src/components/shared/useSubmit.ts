@@ -19,5 +19,8 @@ export function useSubmit() {
     }
   }
 
-  return { busy, error, setError, submit };
+  /** For actions that leave their button on screen after they succeed. */
+  const reset = () => setBusy(false);
+
+  return { busy, error, setError, submit, reset };
 }

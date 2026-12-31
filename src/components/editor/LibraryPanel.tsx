@@ -2,52 +2,41 @@
 
 import { AudioLines, Captions, Clapperboard, Film, Sparkles } from "lucide-react";
 import { Tabs } from "radix-ui";
+import { MediaSection } from "./MediaSection";
+import type { useAssets } from "./useAssets";
 
 const SECTIONS = [
-  {
-    id: "media",
-    label: "Media",
-    icon: Film,
-    empty: "No footage yet",
-    detail: "Your own video, images and music for this edit will be listed here.",
-    pending: "Importing is coming soon.",
-  },
-  {
-    id: "references",
-    label: "References",
-    icon: Clapperboard,
-    empty: "No reference videos yet",
-    detail:
-      "Videos whose editing style you like. They guide the edit and are never placed on your timeline.",
-    pending: "Importing is coming soon.",
-  },
-  {
-    id: "captions",
-    label: "Captions",
-    icon: Captions,
-    empty: "No captions yet",
-    detail: "Captions will come from the speech in your footage.",
-    pending: "Captions are coming soon.",
-  },
-  {
-    id: "audio",
-    label: "Audio",
-    icon: AudioLines,
-    empty: "No audio yet",
-    detail: "Music and voice-over for this edit will be listed here.",
-    pending: "Audio is coming soon.",
-  },
-  {
-    id: "effects",
-    label: "Effects",
-    icon: Sparkles,
-    empty: "No effects yet",
-    detail: "Transitions and punch-ins will be listed here.",
-    pending: "Effects are coming soon.",
-  },
+  { id: "media", label: "Media", icon: Film },
+  { id: "references", label: "References", icon: Clapperboard },
+  { id: "captions", label: "Captions", icon: Captions },
+  { id: "audio", label: "Audio", icon: AudioLines },
+  { id: "effects", label: "Effects", icon: Sparkles },
 ] as const;
 
-export function LibraryPanel({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+function ComingSoon({ title, children }: { title: string; children: string }) {
+  return (
+    <>
+      <h2 className="font-semibold">{title}</h2>
+      <p className="text-ink-soft mt-4">{children}</p>
+    </>
+  );
+}
+
+type Media = ReturnType<typeof useAssets>;
+
+export function LibraryPanel({
+  open,
+  onOpen,
+  media,
+  selectedId,
+  onSelect,
+}: {
+  open: boolean;
+  onOpen: () => void;
+  media: Media;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
   return (
     <Tabs.Root
       defaultValue="media"
@@ -73,14 +62,50 @@ export function LibraryPanel({ open, onOpen }: { open: boolean; onOpen: () => vo
       <div
         className={`border-line bg-panel w-64 overflow-y-auto border-r max-lg:absolute max-lg:inset-y-0 max-lg:left-full max-lg:shadow-2xl ${open ? "" : "hidden"}`}
       >
-        {SECTIONS.map(({ id, label, empty, detail, pending }) => (
-          <Tabs.Content key={id} value={id} className="p-4">
-            <h2 className="font-semibold">{label}</h2>
-            <p className="mt-4">{empty}</p>
-            <p className="text-ink-soft mt-1">{detail}</p>
-            <p className="text-ink-faint mt-3">{pending}</p>
-          </Tabs.Content>
-        ))}
+        <Tabs.Content value="media" className="p-4">
+          <MediaSection
+            title="Media"
+            role="source"
+            kinds={["video", "image", "audio"]}
+            accept="video/*,image/*,audio/*"
+            empty="No footage yet. Import the video, images and music you want to edit."
+            media={media}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
+        </Tabs.Content>
+        <Tabs.Content value="references" className="p-4">
+          <MediaSection
+            title="References"
+            role="reference"
+            kinds={["reference-video"]}
+            accept="video/*"
+            empty="No reference videos yet. Import videos whose editing style you like. They guide the edit and are never placed on your timeline."
+            media={media}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
+        </Tabs.Content>
+        <Tabs.Content value="captions" className="p-4">
+          <ComingSoon title="Captions">
+            Captions made from the speech in your footage are coming soon.
+          </ComingSoon>
+        </Tabs.Content>
+        <Tabs.Content value="audio" className="p-4">
+          <MediaSection
+            title="Audio"
+            role="source"
+            kinds={["audio"]}
+            accept="audio/*"
+            empty="No audio yet. Import music or a voice-over. It will also be listed under Media."
+            media={media}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
+        </Tabs.Content>
+        <Tabs.Content value="effects" className="p-4">
+          <ComingSoon title="Effects">Transitions and punch-ins are coming soon.</ComingSoon>
+        </Tabs.Content>
       </div>
     </Tabs.Root>
   );

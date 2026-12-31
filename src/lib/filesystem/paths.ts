@@ -21,8 +21,15 @@ export function createDataPaths(dataDir: string) {
     root,
     database: resolveInside(root, "breeldget.db"),
     trash: resolveInside(root, "trash"),
+    /** Unfinished uploads and conversions. Emptied at every start. */
+    work: resolveInside(root, "cache", "work"),
     project: (id: string) => forProject("projects", id),
     trashedProject: (id: string) => forProject("trash", id),
+    /** Finds a file from the relative path kept in the database. */
+    stored: (relativePath: string) => resolveInside(root, relativePath),
+    /** The relative path to keep in the database for a project's file. */
+    toStore: (projectId: string, ...parts: string[]) =>
+      ["projects", idSchema.parse(projectId), ...parts].join("/"),
   };
 }
 

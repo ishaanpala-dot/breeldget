@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /** After changing this file, run `npm run db:generate` and commit the new migration. */
 export const projects = sqliteTable(
@@ -16,4 +16,32 @@ export const projects = sqliteTable(
     archivedAt: text("archived_at"),
   },
   (table) => [index("projects_updated_at_idx").on(table.updatedAt)],
+);
+
+export const assets = sqliteTable(
+  "assets",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    originalName: text("original_name").notNull(),
+    // Paths are relative to the data folder, so the folder can be moved.
+    storagePath: text("storage_path").notNull(),
+    durationMs: integer("duration_ms"),
+    width: integer("width"),
+    height: integer("height"),
+    fps: real("fps"),
+    codec: text("codec"),
+    audioPresent: integer("audio_present", { mode: "boolean" }).notNull(),
+    status: text("status").notNull(),
+    error: text("error"),
+    sizeBytes: integer("size_bytes").notNull(),
+    thumbnailPath: text("thumbnail_path"),
+    proxyPath: text("proxy_path"),
+    metadata: text("metadata", { mode: "json" }).notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("assets_project_id_idx").on(table.projectId)],
 );

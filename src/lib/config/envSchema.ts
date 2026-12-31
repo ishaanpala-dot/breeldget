@@ -11,6 +11,8 @@ export const envSchema = z.object({
   BREELDGET_DATA_DIR: optionalSetting(z.string().default("./data")),
   MAX_UPLOAD_MB: optionalSetting(z.coerce.number().int().positive().default(2048)),
   MAX_MEDIA_DURATION_SECONDS: optionalSetting(z.coerce.number().int().positive().default(3600)),
+  FFMPEG_PATH: optionalSetting(z.string().default("ffmpeg")),
+  FFPROBE_PATH: optionalSetting(z.string().default("ffprobe")),
 });
 
 export type Env = z.infer<typeof envSchema>;

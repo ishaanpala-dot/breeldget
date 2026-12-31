@@ -4,11 +4,17 @@ A free, local-first video editor for Instagram Reels and other short vertical vi
 
 The goal: add your raw footage, describe the video you want, get an AI-made first cut on a real timeline, refine it, and export. Everything happens in one app on your own computer, using free and open-source tools.
 
-**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. Importing media, editing, AI and export are not built yet.
+**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, and play them. Editing, AI and export are not built yet.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.12 or newer, and [FFmpeg](https://ffmpeg.org/download.html), which is free. Install FFmpeg with one of these, then open a new terminal:
+
+```sh
+winget install Gyan.FFmpeg   # Windows
+brew install ffmpeg          # macOS
+sudo apt install ffmpeg      # Debian or Ubuntu
+```
 
 ```sh
 npm install
@@ -35,7 +41,8 @@ Then open <http://127.0.0.1:3000>.
 
 - `src/features`: data formats and rules, with no interface or database code
 - `src/server`: the services and database access behind `src/app/api`
-- `src/lib`: database connection, managed files, settings and time conversion
+- `src/server/jobs`: the queue that converts media in the background
+- `src/lib`: FFmpeg commands, database connection, managed files, settings and time conversion
 - `src/components`: the dashboard and editor
 - `drizzle`: database migrations, applied automatically at start
 
@@ -44,6 +51,12 @@ Time is stored as whole milliseconds, and ranges include their start but not the
 ## Settings
 
 Every setting is optional. Copy `.env.example` to `.env.local` to change where data is kept or the import limits.
+
+## Importing media
+
+- Breeldget copies each file into the project and never changes the original. It checks what a file really is, whatever its name says.
+- It also makes a smaller copy for smooth playback. Exports will use the original.
+- HEIC and AVIF photos aren't supported yet. Save them as JPEG first.
 
 ## Privacy
 
