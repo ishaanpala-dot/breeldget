@@ -33,9 +33,11 @@ test.beforeEach(async ({ page, request, baseURL }) => {
 const importInto = (page: Page, section: string, ...names: string[]) =>
   page.getByLabel(`Import files into ${section}`).setInputFiles(names.map(fixture));
 
-/** The imported file in its list, not the "Cancel importing" button shown before that. */
+/** The imported file in its list, not the buttons to cancel it or add it to the timeline. */
 const assetRow = (page: Page, section: string, name: string) =>
-  page.getByRole("list", { name: section, exact: true }).getByRole("button", { name });
+  page
+    .getByRole("list", { name: section, exact: true })
+    .getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("import a large MP4, play it, and find it again after a reload", async ({ page, request }) => {
   await importInto(page, "Media", "large.mp4");

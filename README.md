@@ -4,7 +4,7 @@ A free, local-first video editor for Instagram Reels and other short vertical vi
 
 The goal: add your raw footage, describe the video you want, get an AI-made first cut on a real timeline, refine it, and export. Everything happens in one app on your own computer, using free and open-source tools.
 
-**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, and play them. Editing, AI and export are not built yet.
+**Status: early development.** You can create, rename, archive and delete projects, choose their platform, canvas and frame rate, and open them in the editor. You can import video, images, audio and reference videos, then arrange, trim, split and play your footage on a timeline. Captions, music, AI and export are not built yet.
 
 ## Run it
 
@@ -43,6 +43,7 @@ Then open <http://127.0.0.1:3000>.
 - `src/server`: the services and database access behind `src/app/api`
 - `src/server/jobs`: the queue that converts media in the background
 - `src/lib`: FFmpeg commands, database connection, managed files, settings and time conversion
+- `src/stores`: the open editor's state, including undo history
 - `src/components`: the dashboard and editor
 - `drizzle`: database migrations, applied automatically at start
 
@@ -57,6 +58,10 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change where d
 - Breeldget copies each file into the project and never changes the original. It checks what a file really is, whatever its name says.
 - It also makes a smaller copy for smooth playback. Exports will use the original.
 - HEIC and AVIF photos aren't supported yet. Save them as JPEG first.
+
+## Editing
+
+Add footage to the timeline with its + button, or drag it there. Clips always sit end to end: trimming or deleting one closes the gap, and dragging one changes the order. Every change can be undone, and edits save on their own. Shortcuts are listed on the Help page.
 
 ## Privacy
 

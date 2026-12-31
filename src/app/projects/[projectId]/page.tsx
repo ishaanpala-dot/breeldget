@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { EditorShell } from "@/components/editor/EditorShell";
 import { getEnv } from "@/lib/config/env";
-import { getAssetService, getProjectService } from "@/server/container";
+import { getAssetService, getEditService, getProjectService } from "@/server/container";
 import { AppError } from "@/server/errors";
 
 type Props = { params: Promise<{ projectId: string }> };
@@ -27,11 +27,13 @@ export default async function ProjectPage({ params }: Props) {
   const project = await loadProject((await params).projectId);
   if (!project) notFound();
   const assets = (await getAssetService()).list(project.id);
+  const edit = (await getEditService()).getCurrent(project.id);
   return (
     <EditorShell
       key={project.id}
       initialProject={project}
       initialAssets={assets}
+      initialEdit={edit}
       maxUploadBytes={getEnv().MAX_UPLOAD_MB * 1024 ** 2}
     />
   );

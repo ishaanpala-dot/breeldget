@@ -45,3 +45,22 @@ export const assets = sqliteTable(
   },
   (table) => [index("assets_project_id_idx").on(table.projectId)],
 );
+
+export const editVersions = sqliteTable(
+  "edit_versions",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: text("created_at").notNull(),
+    brief: text("brief").notNull(),
+    styleProfileId: text("style_profile_id"),
+    // Always read and written whole, so one JSON column beats a table per clip.
+    timeline: text("timeline", { mode: "json" }).notNull(),
+    status: text("status").notNull(),
+    revision: integer("revision").notNull(),
+  },
+  (table) => [index("edit_versions_project_id_idx").on(table.projectId)],
+);

@@ -142,6 +142,13 @@ export const editVersionSchema = z.strictObject({
   styleProfileId: idSchema.optional(),
   timeline: timelineSchema,
   status: z.enum(["draft", "ready", "archived"]),
+  /** Goes up with every save, so two open tabs can't silently overwrite each other. */
+  revision: z.number().int().nonnegative(),
+});
+
+export const saveTimelineInputSchema = z.strictObject({
+  revision: z.number().int().nonnegative(),
+  timeline: timelineSchema,
 });
 
 export type Timeline = z.infer<typeof timelineSchema>;

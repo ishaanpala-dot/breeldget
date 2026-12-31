@@ -1,34 +1,45 @@
 "use client";
 
 import { describeCanvas } from "@/features/projects/format";
+import type { AssetView } from "@/features/media/schema";
 import type { ProjectSettings } from "@/features/projects/schema";
+import { useEditor } from "@/stores/editorStore";
+import { PreviewPlayer } from "./PreviewPlayer";
+import { Transport } from "./Transport";
 
 /** Rough share of the frame that Reels-style apps cover with their own buttons and text. */
 const SAFE_AREA_INSET = "14% 12% 20% 6%";
 
 export function PreviewPanel({
   settings,
+  assets,
   showGuides,
   onToggleGuides,
 }: {
   settings: ProjectSettings;
+  assets: AssetView[];
   showGuides: boolean;
   onToggleGuides: () => void;
 }) {
-  const { width, height } = settings;
+  const { width, height, frameRate } = settings;
+  const empty = useEditor((state) => state.timeline.durationMs === 0);
   return (
     <section aria-label="Preview" className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="@container-size m-4 grid min-h-0 flex-1 place-items-center">
         <div
           data-testid="preview-frame"
-          className="border-line relative grid place-items-center border bg-black"
+          className="border-line relative grid place-items-center overflow-hidden border bg-black"
           // The largest frame of this shape that fits the space available.
           style={{
             aspectRatio: `${width} / ${height}`,
             width: `min(100cqw, 100cqh * ${width / height})`,
           }}
         >
-          <p className="text-ink-faint px-3 text-center">Nothing to preview yet</p>
+          {empty ? (
+            <p className="text-ink-faint px-3 text-center">Nothing to preview yet</p>
+          ) : (
+            <PreviewPlayer assets={assets} />
+          )}
           {showGuides && (
             <div
               data-testid="safe-area"
@@ -40,8 +51,9 @@ export function PreviewPanel({
         </div>
       </div>
       <div className="border-line text-ink-faint flex min-h-10 flex-wrap items-center justify-between gap-x-4 border-t px-4 py-1">
-        <span>
-          {describeCanvas(settings)}, {settings.frameRate} fps
+        <Transport frameRate={frameRate} />
+        <span className="hidden xl:block">
+          {describeCanvas(settings)}, {frameRate} fps
         </span>
         <label className="text-ink-soft flex cursor-pointer items-center gap-2" title="G">
           <input

@@ -30,12 +30,14 @@ export function LibraryPanel({
   media,
   selectedId,
   onSelect,
+  onAdd,
 }: {
   open: boolean;
   onOpen: () => void;
   media: Media;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onAdd: (id: string) => void;
 }) {
   return (
     <Tabs.Root
@@ -72,6 +74,7 @@ export function LibraryPanel({
             media={media}
             selectedId={selectedId}
             onSelect={onSelect}
+            onAdd={onAdd}
           />
         </Tabs.Content>
         <Tabs.Content value="references" className="p-4">
@@ -84,6 +87,7 @@ export function LibraryPanel({
             media={media}
             selectedId={selectedId}
             onSelect={onSelect}
+            onAdd={onAdd}
           />
         </Tabs.Content>
         <Tabs.Content value="captions" className="p-4">
@@ -101,6 +105,7 @@ export function LibraryPanel({
             media={media}
             selectedId={selectedId}
             onSelect={onSelect}
+            onAdd={onAdd}
           />
         </Tabs.Content>
         <Tabs.Content value="effects" className="p-4">

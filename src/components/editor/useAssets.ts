@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssetRole, AssetView } from "@/features/media/schema";
 import { formatBytes } from "@/features/media/format";
@@ -21,6 +22,7 @@ const isUnfinished = (asset: AssetView) =>
 
 /** The project's media: importing it, following its processing, and removing it. */
 export function useAssets(projectId: string, initial: AssetView[], maxUploadBytes: number) {
+  const router = useRouter();
   const [assets, setAssets] = useState(initial);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const queue = useRef<{ id: string; file: File; role: AssetRole; controller: AbortController }[]>(
@@ -146,6 +148,15 @@ export function useAssets(projectId: string, initial: AssetView[], maxUploadByte
     const all = controllers.current;
     return () => all.forEach((controller) => controller.abort());
   }, []);
+
+  // Coming back to this page can reuse the browser's stored copy, so keep that copy current.
+  const contents = assets.map((asset) => `${asset.id} ${asset.status}`).join();
+  const lastContents = useRef(contents);
+  useEffect(() => {
+    if (lastContents.current === contents) return;
+    lastContents.current = contents;
+    router.refresh();
+  }, [contents, router]);
 
   return { assets, uploads, importFiles, dismissUpload, retry, remove };
 }

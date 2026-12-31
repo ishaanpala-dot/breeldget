@@ -3,8 +3,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e",
   // Each worker runs its own server, so keep the number small.
-  workers: 3,
-  fullyParallel: false,
+  workers: 4,
+  fullyParallel: true,
   timeout: 30_000,
   expect: { timeout: 5_000 },
   forbidOnly: Boolean(process.env.CI),

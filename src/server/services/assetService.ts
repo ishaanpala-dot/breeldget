@@ -30,6 +30,7 @@ export function createAssetService({
   jobs,
   projects,
   limits,
+  isUsed,
   now = () => new Date(),
 }: {
   repository: AssetRepository;
@@ -38,6 +39,8 @@ export function createAssetService({
   jobs: JobQueue;
   projects: Pick<ProjectService, "get" | "touch">;
   limits: { maxBytes: number; maxDurationMs: number };
+  /** Whether any edit still needs this file. */
+  isUsed: (projectId: string, assetId: string) => boolean;
   now?: () => Date;
 }) {
   // Progress changes many times a second and means nothing after a restart, so it stays in memory.
@@ -201,6 +204,12 @@ export function createAssetService({
     /** Removes Breeldget's copy. The file it was imported from is never touched. */
     async delete(projectId: string, assetId: string): Promise<void> {
       const asset = get(projectId, assetId);
+      if (isUsed(projectId, assetId)) {
+        throw new AppError(
+          "conflict",
+          "This file is used on the timeline. Delete its clips there first.",
+        );
+      }
       await jobs.cancel(assetId);
       const current = repository.find(assetId) ?? asset;
       repository.delete(assetId);

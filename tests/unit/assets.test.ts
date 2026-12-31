@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AssetView } from "@/features/media/schema";
+import { insertClip } from "@/features/timeline/operations";
 import { hasFfmpeg, makeFixtures } from "../helpers/media";
 import { makeTempDir } from "../helpers/tempDir";
 
@@ -213,6 +215,33 @@ describe.skipIf(!hasFfmpeg())("importing media", { timeout: 20_000 }, () => {
     const params = { projectId: other.id, assetId: asset!.id };
     expect((await call(routes.file.GET!, { ...params, variant: "proxy" })).status).toBe(404);
     expect((await call(routes.item.DELETE!, params)).status).toBe(404);
+  });
+
+  it("saves an edit, then refuses to delete the file it uses", async () => {
+    const asset = await whenDone((await importFile("silent.mp4")).id);
+    const { PUT } =
+      (await import("@/app/api/projects/[projectId]/edits/[editId]/route")) as unknown as Record<
+        string,
+        Handler
+      >;
+    const edit = container.edits.getCurrent(projectId);
+    const save = (body: object) =>
+      call(PUT!, { projectId, editId: edit.id }, { method: "PUT", body: JSON.stringify(body) });
+    const timeline = insertClip(edit.timeline, asset, 0, randomUUID());
+
+    expect((await save({ revision: 0, timeline })).status).toBe(200);
+    expect((await save({ revision: 0, timeline })).status).toBe(409);
+    expect((await save({ revision: 1, timeline: { tracks: [] } })).status).toBe(400);
+
+    const params = { projectId, assetId: asset.id };
+    const refused = await call(routes.item.DELETE!, params, { method: "DELETE" });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).error.message).toMatch(/used on the timeline/);
+    expect((await list()).some((item) => item.id === asset.id)).toBe(true);
+
+    expect((await save({ revision: 1, timeline: edit.timeline })).status).toBe(200);
+    const deleted = await call(routes.item.DELETE!, params, { method: "DELETE" });
+    expect(deleted.ok).toBe(true);
   });
 
   it("deletes a project whose media is still being prepared", async () => {

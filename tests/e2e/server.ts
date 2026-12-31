@@ -54,11 +54,19 @@ export async function startServer(dataDir: string) {
 
 type Server = Awaited<ReturnType<typeof startServer>>;
 
-/** Gives each test file its own server and data, and fails a test on any browser error. */
-export const test = base.extend<{ browserErrors: string[] }, { server: Server }>({
+/**
+ * Gives each worker its own server and data, and fails a test on any browser error. A file
+ * that needs a server nobody else has used can ask with `test.use({ serverName: "..." })`.
+ */
+export const test = base.extend<
+  { browserErrors: string[] },
+  { server: Server; serverName: string }
+>({
+  serverName: ["shared", { scope: "worker", option: true }],
   server: [
-    async ({}, use) => {
-      const temp = makeTempDir();
+    // Depending on the name makes Playwright start a new worker, and so a new server, for it.
+    async ({ serverName }, use) => {
+      const temp = makeTempDir(serverName);
       const server = await startServer(temp.dir);
       await use(server);
       await server.stop();
@@ -71,7 +79,11 @@ export const test = base.extend<{ browserErrors: string[] }, { server: Server }>
     async ({ page }, use) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+      page.on(
+        "console",
+        (message) =>
+          message.type() === "error" && errors.push(`${message.text()} ${message.location().url}`),
+      );
       await use(errors);
       base.expect(errors).toEqual([]);
     },

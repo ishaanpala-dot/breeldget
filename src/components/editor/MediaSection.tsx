@@ -1,11 +1,12 @@
 "use client";
 
-import { AudioLines, Upload as UploadIcon, X } from "lucide-react";
+import { AudioLines, Plus, Upload as UploadIcon, X } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { Button } from "@/components/shared/Button";
 import { formatDuration, KIND_LABELS } from "@/features/media/format";
 import type { Asset, AssetRole, AssetView } from "@/features/media/schema";
 import { assetFileUrl } from "@/lib/api/assetsClient";
+import { ASSET_DRAG_TYPE } from "./timeline/layout";
 import type { Upload, useAssets } from "./useAssets";
 
 function Progress({ label, value }: { label: string; value: number | null }) {
@@ -67,19 +68,27 @@ function AssetRow({
   asset,
   selected,
   onSelect,
+  onAdd,
 }: {
   asset: AssetView;
   selected: boolean;
   onSelect: () => void;
+  onAdd: () => void;
 }) {
   const busy = asset.status === "pending" || asset.status === "processing";
+  const canAdd = asset.status === "ready" && (asset.kind === "video" || asset.kind === "image");
   return (
-    <li>
+    <li className="relative">
       <button
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
-        className={`flex w-full items-center gap-3 rounded p-1.5 text-left ${selected ? "bg-hover" : "hover:bg-raised"}`}
+        draggable={canAdd}
+        onDragStart={(event) => {
+          event.dataTransfer.setData(ASSET_DRAG_TYPE, asset.id);
+          event.dataTransfer.effectAllowed = "copy";
+        }}
+        className={`${canAdd ? "pr-10" : ""} flex w-full items-center gap-3 rounded p-1.5 text-left ${selected ? "bg-hover" : "hover:bg-raised"}`}
       >
         <span className="border-line text-ink-faint grid size-14 shrink-0 place-items-center overflow-hidden rounded border bg-black">
           {asset.thumbnailPath ? (
@@ -88,6 +97,7 @@ function AssetRow({
               src={assetFileUrl(asset, "thumbnail")}
               alt=""
               loading="lazy"
+              draggable={false}
               className="size-full object-contain"
             />
           ) : (
@@ -114,6 +124,17 @@ function AssetRow({
           )}
         </span>
       </button>
+      {canAdd && (
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Add ${asset.originalName} to timeline`}
+          title="Add to end of timeline"
+          className="text-ink-soft hover:bg-line-strong hover:text-ink absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
+        >
+          <Plus size={16} aria-hidden />
+        </button>
+      )}
     </li>
   );
 }
@@ -127,6 +148,7 @@ export function MediaSection({
   media,
   selectedId,
   onSelect,
+  onAdd,
 }: {
   title: string;
   role: AssetRole;
@@ -136,6 +158,7 @@ export function MediaSection({
   media: ReturnType<typeof useAssets>;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onAdd: (id: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -197,6 +220,7 @@ export function MediaSection({
               asset={asset}
               selected={asset.id === selectedId}
               onSelect={() => onSelect(asset.id)}
+              onAdd={() => onAdd(asset.id)}
             />
           ))}
         </ul>

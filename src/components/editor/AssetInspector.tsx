@@ -30,10 +30,13 @@ function getDetails(asset: AssetView): [string, string][] {
 
 export function AssetInspector({
   asset,
+  uses,
   onRetry,
   onDelete,
 }: {
   asset: AssetView;
+  /** How many clips on the timeline come from this file. */
+  uses: number;
   onRetry: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
@@ -71,9 +74,15 @@ export function AssetInspector({
           )}
         </div>
       )}
-      <Button className="mt-6 w-full" onClick={() => setConfirming(true)}>
+      <Button className="mt-6 w-full" disabled={uses > 0} onClick={() => setConfirming(true)}>
         Remove from project
       </Button>
+      {uses > 0 && (
+        <p className="text-ink-soft mt-2">
+          Used {uses === 1 ? "once" : `${uses} times`} on the timeline. Delete{" "}
+          {uses === 1 ? "that clip" : "those clips"} before removing it.
+        </p>
+      )}
       {confirming && (
         <Dialog
           title={`Remove “${asset.originalName}”?`}

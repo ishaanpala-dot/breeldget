@@ -4,12 +4,13 @@ import { ArrowLeft, PanelLeft, PanelRight, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import type { Project } from "@/features/projects/schema";
 import { Button } from "@/components/shared/Button";
+import { useEditor } from "@/stores/editorStore";
 import { ProjectTitle } from "./ProjectTitle";
 import type { PanelSide } from "./useEditorPanels";
-import type { SaveState } from "./useProjectAutosave";
+import type { SaveState } from "./useSaveQueue";
 
 const iconButton =
-  "grid size-8 shrink-0 place-items-center rounded text-ink-soft hover:bg-hover hover:text-ink aria-pressed:text-ink";
+  "grid size-8 shrink-0 place-items-center rounded text-ink-soft hover:bg-hover hover:text-ink aria-pressed:text-ink disabled:cursor-not-allowed disabled:opacity-40";
 
 function SaveIndicator({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
   if (state.status === "error") {
@@ -44,6 +45,10 @@ export function TopBar({
   onRetrySave: () => void;
   onTogglePanel: (side: PanelSide) => void;
 }) {
+  const canUndo = useEditor((state) => state.past.length > 0);
+  const canRedo = useEditor((state) => state.future.length > 0);
+  const undo = useEditor((state) => state.undo);
+  const redo = useEditor((state) => state.redo);
   return (
     <header className="border-line bg-panel flex h-12 items-center gap-2 border-b px-2">
       <Link href="/" className={iconButton} aria-label="Back to projects" title="Back to projects">
@@ -57,25 +62,41 @@ export function TopBar({
       )}
       <SaveIndicator state={saveState} onRetry={onRetrySave} />
 
+      <div className="ml-auto flex shrink-0 gap-1">
+        <button
+          type="button"
+          className={iconButton}
+          disabled={!canUndo}
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          onClick={undo}
+        >
+          <Undo2 size={16} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          disabled={!canRedo}
+          aria-label="Redo"
+          title="Redo (Ctrl+Shift+Z)"
+          onClick={redo}
+        >
+          <Redo2 size={16} aria-hidden />
+        </button>
+      </div>
       <div
         role="group"
         aria-label="Coming soon"
-        className="ml-auto hidden shrink-0 items-center gap-1 md:flex"
+        className="hidden shrink-0 items-center gap-1 md:flex"
       >
-        <span aria-hidden className="text-ink-faint mr-1 text-xs">
-          Coming soon
-        </span>
-        <Button variant="ghost" disabled aria-label="Undo" className="w-8 px-0!">
-          <Undo2 size={16} aria-hidden />
-        </Button>
-        <Button variant="ghost" disabled aria-label="Redo" className="w-8 px-0!">
-          <Redo2 size={16} aria-hidden />
-        </Button>
         <Button disabled>Generate edit</Button>
         <Button disabled>Export</Button>
+        <span aria-hidden className="text-ink-faint mx-1 text-xs">
+          Coming soon
+        </span>
       </div>
 
-      <div className="border-line ml-auto flex gap-1 md:ml-1 md:border-l md:pl-2">
+      <div className="border-line flex gap-1 md:border-l md:pl-2">
         <button
           type="button"
           className={iconButton}

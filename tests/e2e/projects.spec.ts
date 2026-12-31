@@ -1,5 +1,8 @@
 import { expect, test } from "./server";
 
+// Starts from an empty project list.
+test.use({ serverName: "projects" });
+
 test("create, open, rename, archive, restore and delete a project", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("No projects yet.")).toBeVisible();
