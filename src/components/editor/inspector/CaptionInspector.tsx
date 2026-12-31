@@ -17,11 +17,14 @@ const selectClass = `${controlClass} disabled:opacity-50`;
 export function CaptionInspector({
   caption,
   frameRate,
+  needsChecking,
   isNew,
   onTextFocus,
 }: {
   caption: Caption;
   frameRate: number;
+  /** The words came from speech that was hard to make out. */
+  needsChecking: boolean;
   /** A caption that was just added: its text is ready to be typed over. */
   isNew: boolean;
   onTextFocus: () => void;
@@ -47,6 +50,11 @@ export function CaptionInspector({
         </p>
       </div>
       {locked && <p className="text-ink-soft">The captions are locked. Unlock them to edit.</p>}
+      {needsChecking && (
+        <p className="text-accent">
+          This speech was unclear, so these words may be wrong. Play it and check.
+        </p>
+      )}
       <Field
         label="Text"
         error={blank === null ? null : "A caption needs some text. To remove it, use Delete."}

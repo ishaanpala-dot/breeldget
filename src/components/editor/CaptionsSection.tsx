@@ -5,9 +5,22 @@ import { Button } from "@/components/shared/Button";
 import { formatTimecode } from "@/features/timeline/format";
 import { getTrack } from "@/features/timeline/operations";
 import { findCaptionPlace } from "@/features/timeline/placed";
+import type { AssetView } from "@/features/media/schema";
 import { useEditor } from "@/stores/editorStore";
+import { SpeechCaptions } from "./SpeechCaptions";
+import type { Speech } from "./useSpeech";
 
-export function CaptionsSection({ frameRate, onAdd }: { frameRate: number; onAdd: () => void }) {
+export function CaptionsSection({
+  assets,
+  speech,
+  frameRate,
+  onAdd,
+}: {
+  assets: AssetView[];
+  speech: Speech;
+  frameRate: number;
+  onAdd: () => void;
+}) {
   const { clips, locked } = useEditor((state) => getTrack(state.timeline, "captions"));
   const empty = useEditor((state) => state.timeline.durationMs === 0);
   const full = useEditor((state) => findCaptionPlace(state.timeline, 0) === null);
@@ -23,6 +36,11 @@ export function CaptionsSection({ frameRate, onAdd }: { frameRate: number; onAdd
           Add
         </Button>
       </div>
+      {!empty && (
+        <div className="border-line mt-3 border-b pb-4">
+          <SpeechCaptions assets={assets} speech={speech} />
+        </div>
+      )}
       {clips.length > 0 ? (
         <ul aria-label="Captions" className="-mx-1.5 mt-3 grid gap-1">
           {clips.map((caption) => {
@@ -40,6 +58,7 @@ export function CaptionsSection({ frameRate, onAdd }: { frameRate: number; onAdd
                 >
                   <span className="text-ink-faint block font-mono text-xs">
                     {formatTimecode(caption.startMs, frameRate)}
+                    {speech.needsChecking(caption) && <span className="text-accent"> Unclear</span>}
                   </span>
                   <span className="line-clamp-2 break-words">{caption.text}</span>
                 </button>
@@ -51,7 +70,7 @@ export function CaptionsSection({ frameRate, onAdd }: { frameRate: number; onAdd
         <p className="text-ink-soft mt-4">
           {empty
             ? "Add footage to the timeline first, then caption it here."
-            : "No captions yet. Move the playhead to where one should start, then press Add."}
+            : "No captions yet. To type one, move the playhead to where it should start, then press Add."}
         </p>
       )}
       {full && !empty && (
@@ -61,9 +80,6 @@ export function CaptionsSection({ frameRate, onAdd }: { frameRate: number; onAdd
       )}
       <p className="text-ink-faint mt-4">
         A caption moves with the clip it starts on, and is deleted with it.
-      </p>
-      <p className="text-ink-faint mt-2">
-        Captions made from the speech in your footage are coming soon.
       </p>
     </>
   );

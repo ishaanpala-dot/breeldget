@@ -166,8 +166,10 @@ describe("media and render records", () => {
       endMs: 5,
       text: "Hi",
       confidence: 0.9,
+      words: [],
     };
     expect(transcriptSegmentSchema.safeParse(segment).success).toBe(false);
+    expect(transcriptSegmentSchema.safeParse({ ...segment, endMs: 6 }).success).toBe(true);
   });
 
   it("doesn't let a render claim success without a file, or fail without a reason", () => {

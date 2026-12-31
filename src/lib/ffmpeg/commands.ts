@@ -204,6 +204,69 @@ export function imageProxyArgs(input: string, output: string, visual: VisualInpu
   ];
 }
 
+/** Escapes a value inside a filter: once for its option list and once for the filter graph. */
+export const escapeFilterValue = (value: string) =>
+  value.replace(/[\\':]/g, "\\$&").replace(/[\\'[\],;]/g, "\\$&");
+
+const seconds = (ms: number) => (ms / 1000).toFixed(3);
+
+/** Writes each recognised word to `output`. Must run in the folder holding the model. */
+export function whisperArgs(options: {
+  input: string;
+  output: string;
+  model: string;
+  language: string;
+  part: { startMs: number; endMs: number };
+  useGpu: boolean;
+}): string[] {
+  const { input, output, model, language, part, useGpu } = options;
+  const filter = [
+    `model=${escapeFilterValue(model)}`,
+    `language=${escapeFilterValue(language)}`,
+    // Longer than any part, so Whisper hears it whole instead of cut into short pieces.
+    "queue=600",
+    // One entry per word.
+    "max_len=1",
+    `use_gpu=${useGpu}`,
+    "format=json",
+    `destination=${escapeFilterValue(output.replaceAll("\\", "/"))}`,
+  ];
+  return [
+    ...common,
+    "-ss",
+    seconds(part.startMs),
+    "-t",
+    seconds(part.endMs - part.startMs),
+    ...safeInput,
+    "-i",
+    input,
+    "-map",
+    "0:a:0",
+    "-af",
+    `whisper=${filter.join(":")}`,
+    "-f",
+    "null",
+    "-",
+  ];
+}
+
+/** Lists the silences in a file's sound on standard output. */
+export function findSilencesArgs(input: string): string[] {
+  return [
+    ...common,
+    ...safeInput,
+    "-i",
+    input,
+    "-map",
+    "0:a:0",
+    "-af",
+    "silencedetect=noise=-35dB:duration=0.25,ametadata=mode=print:file=-",
+    "-f",
+    "null",
+    "-",
+  ];
+}
+
 /** Reads how far FFmpeg has got from its `-progress` output, or null if this text doesn't say. */
 export function parseProgress(text: string, durationMs: number): number | null {
   const last = [...text.matchAll(/^out_time_us=(\d+)/gm)].at(-1);

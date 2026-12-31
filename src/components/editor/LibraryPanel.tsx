@@ -5,6 +5,7 @@ import { Tabs } from "radix-ui";
 import { CaptionsSection } from "./CaptionsSection";
 import { MediaSection } from "./MediaSection";
 import type { useAssets } from "./useAssets";
+import type { Speech } from "./useSpeech";
 
 const SECTIONS = [
   { id: "media", label: "Media", icon: Film },
@@ -32,6 +33,7 @@ export function LibraryPanel({
   selectedId,
   onSelect,
   onAdd,
+  speech,
   frameRate,
   onAddCaption,
 }: {
@@ -41,6 +43,7 @@ export function LibraryPanel({
   selectedId: string | null;
   onSelect: (id: string) => void;
   onAdd: (id: string) => void;
+  speech: Speech;
   frameRate: number;
   onAddCaption: () => void;
 }) {
@@ -96,7 +99,12 @@ export function LibraryPanel({
           />
         </Tabs.Content>
         <Tabs.Content value="captions" className="p-4">
-          <CaptionsSection frameRate={frameRate} onAdd={onAddCaption} />
+          <CaptionsSection
+            assets={media.assets}
+            speech={speech}
+            frameRate={frameRate}
+            onAdd={onAddCaption}
+          />
         </Tabs.Content>
         <Tabs.Content value="audio" className="p-4">
           <MediaSection

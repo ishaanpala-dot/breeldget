@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
+import path from "node:path";
 import { test as base } from "@playwright/test";
 import { makeTempDir } from "../helpers/tempDir";
 
@@ -18,7 +19,12 @@ export async function startServer(dataDir: string) {
   const port = await getFreePort();
   const args = ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)];
   const child: ChildProcess = spawn(process.execPath, args, {
-    env: { ...process.env, BREELDGET_DATA_DIR: dataDir, NEXT_TELEMETRY_DISABLED: "1" },
+    env: {
+      ...process.env,
+      BREELDGET_DATA_DIR: dataDir,
+      SPEECH_MODELS_DIR: path.resolve("data/models"),
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";

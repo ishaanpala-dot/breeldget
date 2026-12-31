@@ -6,19 +6,9 @@ import { Button } from "@/components/shared/Button";
 import { formatDuration, KIND_LABELS } from "@/features/media/format";
 import type { Asset, AssetRole, AssetView } from "@/features/media/schema";
 import { assetFileUrl } from "@/lib/api/assetsClient";
+import { Progress } from "./Progress";
 import { ASSET_DRAG_TYPE, AUDIO_DRAG_TYPE } from "./timeline/layout";
 import type { Upload, useAssets } from "./useAssets";
-
-function Progress({ label, value }: { label: string; value: number | null }) {
-  return (
-    <progress
-      aria-label={label}
-      value={value ?? undefined}
-      max={1}
-      className="accent-accent mt-1 block h-1 w-full"
-    />
-  );
-}
 
 const UPLOAD_STATUS: Record<Upload["status"], string> = {
   waiting: "Waiting",

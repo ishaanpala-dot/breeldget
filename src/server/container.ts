@@ -1,24 +1,30 @@
 import "server-only";
+import path from "node:path";
 import { getEnv } from "@/lib/config/env";
 import { type AppDatabase, openDatabase } from "@/lib/db/client";
 import { createMediaTools, type MediaTools } from "@/lib/ffmpeg/mediaTools";
 import { createAssetStorage } from "@/lib/filesystem/assetStorage";
 import { createDataPaths } from "@/lib/filesystem/paths";
 import { createProjectStorage } from "@/lib/filesystem/projectStorage";
+import { createWhisperTranscriber, type Transcriber } from "@/lib/speech/whisper";
 import { createJobQueue } from "./jobs/jobQueue";
 import { createAssetRepository } from "./repositories/assetRepository";
 import { createEditRepository } from "./repositories/editRepository";
 import { createProjectRepository } from "./repositories/projectRepository";
+import { createTranscriptRepository } from "./repositories/transcriptRepository";
 import { type AssetService, createAssetService } from "./services/assetService";
 import { createEditService, type EditService } from "./services/editService";
 import { createProjectService, type ProjectService } from "./services/projectService";
+import { createTranscriptService, type TranscriptService } from "./services/transcriptService";
 
 type Container = {
   db: AppDatabase;
   projects: ProjectService;
   assets: AssetService;
   edits: EditService;
+  transcripts: TranscriptService;
   tools: MediaTools;
+  transcriber: Transcriber;
 };
 
 // Kept on globalThis so reloading code in development doesn't open a second connection.
@@ -32,7 +38,14 @@ async function start(): Promise<Container> {
   const projects: ProjectService = createProjectService({
     repository: createProjectRepository(db),
     storage: createProjectStorage(paths),
-    mediaWork: { stop: (id) => assets.stopWork(id), resume: (id) => assets.resumeWork(id) },
+    mediaWork: {
+      // Speech recognition shares the queue, so this stops both.
+      stop: (id) => assets.stopWork(id),
+      resume: (id) => {
+        assets.resumeWork(id);
+        transcripts.resumeWork(id);
+      },
+    },
   });
   const assetStorage = createAssetStorage(paths);
   const assetRepository = createAssetRepository(db);
@@ -41,12 +54,26 @@ async function start(): Promise<Container> {
     assets: assetRepository,
     projects,
   });
+  const jobs = createJobQueue();
+  const transcriber = createWhisperTranscriber({
+    ffmpeg: env.FFMPEG_PATH,
+    modelsDir: path.resolve(env.SPEECH_MODELS_DIR ?? path.join(paths.root, "models")),
+  });
+  const transcripts = createTranscriptService({
+    repository: createTranscriptRepository(db),
+    assets: assetRepository,
+    projects,
+    storage: assetStorage,
+    transcriber,
+    jobs,
+  });
   const assets = createAssetService({
     repository: assetRepository,
     isUsed: edits.isAssetUsed,
     storage: assetStorage,
     tools,
-    jobs: createJobQueue(),
+    releaseFile: transcripts.release,
+    jobs,
     projects,
     limits: {
       maxBytes: env.MAX_UPLOAD_MB * 1024 ** 2,
@@ -60,7 +87,8 @@ async function start(): Promise<Container> {
     console.error("Couldn't clear unfinished files. Will try again at next start.", error);
   });
   assets.resumeWork();
-  return { db, projects, assets, edits, tools };
+  transcripts.resumeWork();
+  return { db, projects, assets, edits, transcripts, tools, transcriber };
 }
 
 export function getContainer(): Promise<Container> {
@@ -74,4 +102,5 @@ export function getContainer(): Promise<Container> {
 
 export const getProjectService = async () => (await getContainer()).projects;
 export const getAssetService = async () => (await getContainer()).assets;
+export const getTranscriptService = async () => (await getContainer()).transcripts;
 export const getEditService = async () => (await getContainer()).edits;

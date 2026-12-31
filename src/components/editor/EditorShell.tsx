@@ -14,6 +14,7 @@ import {
   splitClipAt,
 } from "@/features/timeline/operations";
 import { addAudio, addCaption, deleteItem, splitAudioAt } from "@/features/timeline/placed";
+import type { TranscriptView } from "@/features/speech/schema";
 import type { EditVersion } from "@/features/timeline/schema";
 import { frameToMs, msToFrame } from "@/lib/time";
 import {
@@ -37,12 +38,14 @@ import { type PanelSide, useEditorPanels } from "./useEditorPanels";
 import { useProjectAutosave } from "./useProjectAutosave";
 import type { SaveState } from "./useSaveQueue";
 import { useShortcuts } from "./useShortcuts";
+import { useSpeech } from "./useSpeech";
 import { useTimelineAutosave } from "./useTimelineAutosave";
 
 type Props = {
   initialProject: Project;
   initialAssets: AssetView[];
   initialEdit: EditVersion;
+  initialTranscripts: TranscriptView[];
   maxUploadBytes: number;
 };
 
@@ -61,13 +64,20 @@ const combine = (a: SaveState, b: SaveState): SaveState =>
   [a, b].find((state) => state.status === "saving") ??
   a;
 
-function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: Props) {
+function Editor({
+  initialProject,
+  initialAssets,
+  initialEdit,
+  initialTranscripts,
+  maxUploadBytes,
+}: Props) {
   const store = useEditorStore();
   const projectSave = useProjectAutosave(initialProject);
   const timelineSave = useTimelineAutosave(initialEdit, store);
   const { project } = projectSave;
   const { frameRate } = project.settings;
   const media = useAssets(project.id, initialAssets, maxUploadBytes);
+  const speech = useSpeech(project.id, initialTranscripts, store);
   const { isWide, panels, setPanel } = useEditorPanels();
   const [showGuides, setShowGuides] = useState(true);
 
@@ -202,6 +212,7 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
           key={selectedAsset.id}
           asset={selectedAsset}
           uses={countUses(timeline, selectedAsset.id)}
+          speech={speech}
           onRetry={() => media.retry(selectedAsset.id)}
           onDelete={async () => {
             await media.remove(selectedAsset.id);
@@ -217,6 +228,7 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
           key={selected.item.id}
           caption={selected.item}
           frameRate={frameRate}
+          needsChecking={speech.needsChecking(selected.item)}
           isNew={selected.item.id === newCaptionId}
           onTextFocus={() => setNewCaptionId(null)}
         />
@@ -269,6 +281,7 @@ function Editor({ initialProject, initialAssets, initialEdit, maxUploadBytes }: 
           selectedId={selectedAsset?.id ?? null}
           onSelect={selectAsset}
           onAdd={addToEnd}
+          speech={speech}
           frameRate={frameRate}
           onAddCaption={addCaptionAtPlayhead}
         />

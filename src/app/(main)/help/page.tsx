@@ -41,7 +41,7 @@ export default function HelpPage() {
         You can create, rename, archive and delete projects, and choose each one’s platform, canvas
         and frame rate. Changes save on their own. You can import video, images, audio and reference
         videos, and play them. You can arrange, trim and split footage on the timeline. You can add
-        music with fades, and captions you type. Captions made from speech, AI edits and export are
+        music with fades, and captions made from speech or typed by hand. AI edits and export are
         coming soon.
       </p>
     </>

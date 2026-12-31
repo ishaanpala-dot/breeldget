@@ -31,6 +31,7 @@ export function createAssetService({
   projects,
   limits,
   isUsed,
+  releaseFile,
   now = () => new Date(),
 }: {
   repository: AssetRepository;
@@ -41,6 +42,8 @@ export function createAssetService({
   limits: { maxBytes: number; maxDurationMs: number };
   /** Whether any edit still needs this file. */
   isUsed: (projectId: string, assetId: string) => boolean;
+  /** Stops other work that is reading this file, so it can be deleted. */
+  releaseFile: (assetId: string) => Promise<void>;
   now?: () => Date;
 }) {
   // Progress changes many times a second and means nothing after a restart, so it stays in memory.
@@ -210,7 +213,7 @@ export function createAssetService({
           "This file is used on the timeline. Delete its clips there first.",
         );
       }
-      await jobs.cancel(assetId);
+      await Promise.all([jobs.cancel(assetId), releaseFile(assetId)]);
       const current = repository.find(assetId) ?? asset;
       repository.delete(assetId);
       projects.touch(projectId);

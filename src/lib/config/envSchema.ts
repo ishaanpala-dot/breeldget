@@ -13,6 +13,7 @@ export const envSchema = z.object({
   MAX_MEDIA_DURATION_SECONDS: optionalSetting(z.coerce.number().int().positive().default(3600)),
   FFMPEG_PATH: optionalSetting(z.string().default("ffmpeg")),
   FFPROBE_PATH: optionalSetting(z.string().default("ffprobe")),
+  SPEECH_MODELS_DIR: optionalSetting(z.string().optional()),
 });
 
 export type Env = z.infer<typeof envSchema>;

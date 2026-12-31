@@ -6,6 +6,8 @@ import { Dialog } from "@/components/shared/Dialog";
 import { useSubmit } from "@/components/shared/useSubmit";
 import { formatBytes, formatDuration, KIND_LABELS } from "@/features/media/format";
 import type { AssetView } from "@/features/media/schema";
+import { TranscriptSection } from "./inspector/TranscriptSection";
+import type { Speech } from "./useSpeech";
 
 function getDetails(asset: AssetView): [string, string][] {
   const { width, height, fps, durationMs, codec, metadata } = asset;
@@ -31,12 +33,14 @@ function getDetails(asset: AssetView): [string, string][] {
 export function AssetInspector({
   asset,
   uses,
+  speech,
   onRetry,
   onDelete,
 }: {
   asset: AssetView;
   /** How many clips on the timeline come from this file. */
   uses: number;
+  speech: Speech;
   onRetry: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
@@ -73,6 +77,9 @@ export function AssetInspector({
             </p>
           )}
         </div>
+      )}
+      {asset.status === "ready" && asset.audioPresent && asset.kind !== "reference-video" && (
+        <TranscriptSection asset={asset} speech={speech} />
       )}
       <Button className="mt-6 w-full" disabled={uses > 0} onClick={() => setConfirming(true)}>
         Remove from project

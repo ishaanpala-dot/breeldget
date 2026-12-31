@@ -21,12 +21,18 @@ export class ProcessError extends Error {
 export function runProcess(
   command: string,
   args: string[],
-  options: { signal?: AbortSignal; timeoutMs?: number; onStdout?: (text: string) => void } = {},
+  options: {
+    cwd?: string;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    onStdout?: (text: string) => void;
+  } = {},
 ): Promise<string> {
-  const { signal, timeoutMs, onStdout } = options;
+  const { cwd, signal, timeoutMs, onStdout } = options;
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
     const child = spawn(command, args, {
+      cwd,
       shell: false,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],

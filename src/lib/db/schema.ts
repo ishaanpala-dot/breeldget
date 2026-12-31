@@ -46,6 +46,17 @@ export const assets = sqliteTable(
   (table) => [index("assets_project_id_idx").on(table.projectId)],
 );
 
+export const transcripts = sqliteTable("transcripts", {
+  assetId: text("asset_id")
+    .primaryKey()
+    .references(() => assets.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  error: text("error"),
+  language: text("language"),
+  segments: text("segments", { mode: "json" }).notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
 export const editVersions = sqliteTable(
   "edit_versions",
   {
